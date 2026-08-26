@@ -1,6 +1,8 @@
 import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
+import { checkRequestLicense } from "../src/licenseServer";
+
 const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-pro";
 const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
 const MISSING_DEEPSEEK_API_KEY_ERROR =
@@ -50,6 +52,7 @@ type DeepSeekReplyResponse =
 type ServerlessRequest = {
   method?: string;
   body?: DeepSeekReplyRequest | string;
+  headers?: Record<string, string | string[] | undefined>;
 };
 
 type ServerlessResponse = {
@@ -289,6 +292,15 @@ export default async function handler(
   if (req.method && req.method !== "POST") {
     res.setHeader?.("Allow", "POST");
     return res.status(405).json({ error: "仅支持 POST 请求。" });
+  }
+
+  // Both AI providers bill per call, so the paywall has to hold here too and
+  // not only in the UI.
+  const licenseFailure = checkRequestLicense(req.headers);
+  if (licenseFailure) {
+    return res
+      .status(licenseFailure.status)
+      .json({ error: licenseFailure.error });
   }
 
   try {

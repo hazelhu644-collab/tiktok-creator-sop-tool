@@ -1,5 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import handler from "../api/generate-filming-requirements";
+import {
+  clearTestLicenseSecret,
+  testLicenseHeaders,
+  useTestLicenseSecret,
+} from "./licenseTestSupport";
 
 function createResponse() {
   const response = {
@@ -21,9 +26,14 @@ function createResponse() {
   return response;
 }
 
+beforeEach(() => {
+  useTestLicenseSecret();
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   delete process.env.OPENAI_API_KEY;
+  clearTestLicenseSecret();
   delete process.env.OPENAI_MODEL;
 });
 
@@ -32,7 +42,11 @@ describe("generate filming requirements API route", () => {
     const res = createResponse();
 
     await handler(
-      { method: "POST", body: { productName: "智能宠物饮水机" } },
+      {
+        method: "POST",
+        headers: testLicenseHeaders(),
+        body: { productName: "智能宠物饮水机" },
+      },
       res,
     );
 
@@ -80,6 +94,7 @@ describe("generate filming requirements API route", () => {
     await handler(
       {
         method: "POST",
+        headers: testLicenseHeaders(),
         body: {
           productName: "智能宠物饮水机",
           videoCount: "3",
