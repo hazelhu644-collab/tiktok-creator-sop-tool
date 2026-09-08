@@ -219,11 +219,20 @@ const navIcons: Record<ModuleKey, string> = {
  * land without the sidebar becoming a wall of equally-weighted links.
  */
 const navGroups: Array<{ label: string; keys: ModuleKey[] }> = [
-  { label: "每日", keys: ["dashboard", "followup"] },
-  { label: "达人", keys: ["creators", "rounds", "samples"] },
-  { label: "内容", keys: ["templates", "review", "ads"] },
-  { label: "系统", keys: ["settings"] },
+  { label: "每日跟进", keys: ["dashboard", "followup"] },
+  { label: "达人管理", keys: ["creators", "rounds", "samples"] },
+  { label: "内容与投放", keys: ["templates", "review", "ads"] },
+  { label: "系统设置", keys: ["settings"] },
 ];
+
+/**
+ * The section a screen sits in. Used as its eyebrow, so the line above each
+ * page title says where you are rather than repeating the product name — which
+ * also stops that line from naming a single platform.
+ */
+function sectionLabelFor(moduleKey: ModuleKey): string {
+  return navGroups.find((group) => group.keys.includes(moduleKey))?.label ?? "";
+}
 
 const navItems: Array<{ key: ModuleKey; label: string; helper: string }> = [
   { key: "dashboard", label: "今日工作台", helper: "产品优先日常跟进" },
@@ -2820,7 +2829,7 @@ function App() {
     return (
       <div className="page-header">
         <div>
-          <p className="eyebrow">TikTok Shop Creator SOP</p>
+          <p className="eyebrow">{sectionLabelFor(activeModule)}</p>
           <h1>{title}</h1>
           <p>{description}</p>
         </div>
@@ -4265,10 +4274,10 @@ function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <span>TT</span>
+          <span>H</span>
           <div>
-            <strong>Creator SOP</strong>
-            <small>运营工作台</small>
+            <strong>Hazel 达人营销</strong>
+            <small>多平台达人运营</small>
           </div>
         </div>
         <nav aria-label="主导航">

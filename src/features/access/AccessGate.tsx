@@ -187,7 +187,7 @@ function PurchasePage({
   return (
     <div className="paywall">
       <section className="paywall-card">
-        <p className="eyebrow">TikTok 达人 SOP 工具</p>
+        <p className="eyebrow">Hazel 达人营销</p>
         <h1>{sales.priceLabel} 一次付清，永久使用</h1>
         <p className="muted">
           没有月费，没有续费。注册账号，付款后我给你开通，之后永久可用。

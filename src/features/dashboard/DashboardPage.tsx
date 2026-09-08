@@ -33,7 +33,7 @@ export function DashboardPage({ data, uiState, actions }: DashboardPageProps) {
     <>
       <div className="page-header">
         <div>
-          <p className="eyebrow">TikTok Shop Creator SOP</p>
+          <p className="eyebrow">每日跟进</p>
           <h1>今日工作台</h1>
           <p>每天打开后，先选产品项目，再按优先级处理今天要联系的达人。</p>
         </div>
