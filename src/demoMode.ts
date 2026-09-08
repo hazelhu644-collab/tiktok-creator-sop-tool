@@ -186,5 +186,3 @@ export function demoCampaigns(): Campaign[] {
     },
   ];
 }
-
-export const DEMO_AI_DRAFT_DELAY_MS = 700;

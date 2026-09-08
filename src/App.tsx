@@ -82,11 +82,7 @@ import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { RoundReviewPage } from "./features/rounds/RoundReviewPage";
 import type { RoundSummary } from "./features/rounds/roundReviewTypes";
-import {
-  DEMO_AI_DRAFT_DELAY_MS,
-  exitDemoModeUrl,
-  isDemoMode,
-} from "./demoMode";
+import { exitDemoModeUrl, isDemoMode } from "./demoMode";
 import { activeLicenseKey } from "./license";
 import type { SettingsPromptHelperField } from "./features/settings/settingsTypes";
 import type {
