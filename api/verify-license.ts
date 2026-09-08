@@ -6,7 +6,7 @@ import {
   normalizeLicenseKey,
   parseRevokedSerials,
   verifyLicenseKey,
-} from "./license-core";
+} from "./license-core.js";
 /**
  * Checks a license key and, when it is genuine, tells the browser it may
  * unlock. There is no session and nothing is stored: the key's own signature

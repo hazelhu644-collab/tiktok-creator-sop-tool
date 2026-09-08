@@ -127,9 +127,15 @@ describe("api/license-core stays self-contained", () => {
         .filter((specifier) => specifier.startsWith("."));
 
       for (const specifier of relative) {
-        // `./x` is fine; anything that climbs out of api/ is what broke
-        // production, so it must never come back.
+        // Two things killed production, and both are asserted here.
+        //
+        // Climbing out of `api/` meant Vercel never emitted the imported
+        // module. And this package is `"type": "module"`, so Node resolves
+        // these as real ESM specifiers — an extensionless relative import
+        // throws ERR_MODULE_NOT_FOUND at startup, which is why the routes
+        // died on their first invocation while the build stayed green.
         expect(specifier.startsWith("./")).toBe(true);
+        expect(specifier.endsWith(".js")).toBe(true);
       }
     }
   });

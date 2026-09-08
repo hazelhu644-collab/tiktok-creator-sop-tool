@@ -1,4 +1,4 @@
-import { checkRequestLicense } from "./license-core";
+import { checkRequestLicense } from "./license-core.js";
 
 type GenerateFilmingRequirementsRequest = {
   productName?: string;
