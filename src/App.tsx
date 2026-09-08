@@ -88,6 +88,7 @@ import {
   exitDemoModeUrl,
   isDemoMode,
 } from "./demoMode";
+import { activeLicenseKey } from "./license";
 import type {
   SettingsAiDraft,
   SettingsPromptHelperField,
@@ -2457,7 +2458,10 @@ function App() {
       // selected task, and this function already returned if there is none.
       const response = await fetch("/api/deepseek-reply", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-License-Key": activeLicenseKey(),
+        },
         body: JSON.stringify(buildDeepSeekPayload(selectedTask, action)),
       });
       const result = (await response.json()) as Partial<
@@ -2824,7 +2828,10 @@ function App() {
     try {
       const response = await fetch("/api/generate-filming-requirements", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-License-Key": activeLicenseKey(),
+        },
         body: JSON.stringify({
           productName,
           sellingPoints: promptHelperForm.sellingPoints,
