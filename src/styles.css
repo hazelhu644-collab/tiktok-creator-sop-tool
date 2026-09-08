@@ -354,4 +354,5 @@ tr.row-incomplete > td:first-child {
 .paywall-activate code { font-size: .82rem; color: #17665d; }
 .paywall-footnote { margin: 18px 0 0; color: #64748b; font-size: .88rem; }
 .paywall-footnote a { color: #17665d; font-weight: 850; }
-@media (max-width: 720px) { .paywall-card { padding: 22px; } .paywall-columns { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .paywall-card { padding: 22px; } .paywall-columns { grid-template-columns: 1fr; } .paywall-activate input { font-size: .8rem; letter-spacing: .01em; } }
+.paywall-contact { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.05rem; color: #17665d; background: rgba(23,102,93,.08); border-radius: 8px; padding: 2px 7px; user-select: all; }

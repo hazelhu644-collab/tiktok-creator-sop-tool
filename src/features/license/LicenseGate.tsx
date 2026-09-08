@@ -137,7 +137,7 @@ function LicensePurchasePage({
 
         <div className="paywall-columns">
           <div className="paywall-buy">
-            <h2>1. 付款拿卡密</h2>
+            <h2>1. 加微信拿卡密</h2>
             {sales.payQrUrl && (
               <img
                 className="paywall-qr"
@@ -158,10 +158,17 @@ function LicensePurchasePage({
               </p>
             )}
             {sales.contact ? (
-              <p className="muted">
-                付款后请联系 <strong>{sales.contact}</strong> 并附上付款截图，
-                我会把卡密发给你。
-              </p>
+              <>
+                <p>
+                  微信搜索{" "}
+                  <strong className="paywall-contact">{sales.contact}</strong>{" "}
+                  加我，备注「SOP 工具」。
+                </p>
+                <p className="muted">
+                  我会把收款方式发给你，转账 {sales.priceLabel}{" "}
+                  后我把卡密发回来。买之前想问什么，也可以先在微信里聊。
+                </p>
+              </>
             ) : (
               <p className="muted">
                 付款方式还没有配置。请联系本工具的提供者获取卡密。

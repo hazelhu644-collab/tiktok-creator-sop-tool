@@ -10,7 +10,12 @@
 export type LicenseSalesInfo = {
   /** What the buyer pays, already formatted for display. */
   priceLabel: string;
-  /** WeChat ID, email, or whatever the buyer should contact to pay. */
+  /**
+   * WeChat ID, email, or whatever the buyer should contact to pay. Public by
+   * design — it is printed on the purchase page — so it carries a real default
+   * rather than needing an environment variable set before the page makes
+   * sense.
+   */
   contact: string;
   /** Path or URL of a payment QR image; empty hides the QR block. */
   payQrUrl: string;
@@ -26,7 +31,7 @@ function envValue(name: string, fallback: string): string {
 export function licenseSalesInfo(): LicenseSalesInfo {
   return {
     priceLabel: envValue("VITE_LICENSE_PRICE_LABEL", "¥49"),
-    contact: envValue("VITE_LICENSE_CONTACT", ""),
+    contact: envValue("VITE_LICENSE_CONTACT", "el_hazel"),
     payQrUrl: envValue("VITE_LICENSE_PAY_QR", ""),
     buyUrl: envValue("VITE_LICENSE_BUY_URL", ""),
   };
