@@ -70,7 +70,12 @@ describe("generateMessage English copy readiness", () => {
 
     expect(message.english).not.toMatch(chineseCharacterPattern);
     expect(message.english).toContain("show that the cat teaser is fun to use");
-    expect(message.english).toContain("include the TikTok Shop product link");
+    // The link requirement now comes from the campaign's platform, so the two
+    // near-identical phrasings that used to be hardcoded at different call
+    // sites collapsed into one. Same meaning, and still TikTok-correct here.
+    expect(message.english).toContain(
+      "make sure the TikTok Shop product link is attached when posting",
+    );
     expect(message.english).not.toContain("达人拍摄要求");
     expect(message.english).not.toContain("每位达人");
     expect(message.chineseExplanation).toMatch(chineseCharacterPattern);
@@ -1119,6 +1124,113 @@ describe("creator reply local intent mapping", () => {
     expect(whatsapp.length).toBeLessThan(email.length);
     [affiliate, dm, email, whatsapp].forEach((text) =>
       expect(text).not.toMatch(chineseCharacterPattern),
+    );
+  });
+});
+
+describe("platform-aware scripts", () => {
+  /**
+   * The whole point of the platform field. An Instagram campaign that tells a
+   * creator to attach a TikTok Shop product link is worse than no automation:
+   * the seller sends it, the creator cannot do it, and the collaboration
+   * stalls on an instruction that was never possible.
+   */
+  const SCENARIOS: Array<[string, Partial<Task>]> = [
+    ["delivered, chasing the first video", {}],
+    [
+      "sample in transit",
+      { sampleShippingStatus: "In Transit", currentStatus: "Sample Shipped" },
+    ],
+    [
+      "partial completion",
+      { videoProgress: "1 of 2", currentStatus: "Posted" },
+    ],
+    [
+      "waiting on a reply",
+      { currentStatus: "Replied", videoProgress: "0 of 2" },
+    ],
+    [
+      "creator replied and needs an answer",
+      {
+        currentStatus: "Replied",
+        videoProgress: "0 of 2",
+        lastCreatorResponse:
+          "Got the sample, planning to film this weekend. Anything I should include?",
+      },
+    ],
+    [
+      "creator posted without the product link",
+      {
+        currentStatus: "Product Tag Missing",
+        videoProgress: "1 of 2",
+        lastCreatorResponse: "Posted it! Let me know if anything is missing.",
+      },
+    ],
+  ];
+
+  it("never mentions TikTok in an Instagram campaign's English copy", () => {
+    for (const [label, overrides] of SCENARIOS) {
+      for (const channel of ["Instagram DM", "Email", "WhatsApp"] as const) {
+        const message = generateMessage(
+          task({ ...overrides, contactMethod: channel }),
+          channel,
+          requirements({ platform: "instagram", productLinkRequirement: "" }),
+        );
+
+        expect(
+          message.english,
+          `${label} / ${channel} mentioned TikTok`,
+        ).not.toMatch(/tiktok/i);
+      }
+    }
+  });
+
+  it("never mentions TikTok in a Facebook campaign's English copy", () => {
+    for (const [label, overrides] of SCENARIOS) {
+      for (const channel of ["Facebook Messenger", "Email"] as const) {
+        const message = generateMessage(
+          task({ ...overrides, contactMethod: channel }),
+          channel,
+          requirements({ platform: "facebook", productLinkRequirement: "" }),
+        );
+
+        expect(
+          message.english,
+          `${label} / ${channel} mentioned TikTok`,
+        ).not.toMatch(/tiktok/i);
+      }
+    }
+  });
+
+  it("still says TikTok Shop for a TikTok campaign", () => {
+    // The platform work must not have blanded the wording out for the platform
+    // the tool was built for.
+    const message = generateMessage(
+      task(),
+      "TikTok DM",
+      requirements({ platform: "tiktok", productLinkRequirement: "" }),
+    );
+
+    expect(message.english).toMatch(/TikTok Shop/);
+  });
+
+  it("gives a platform DM the same short tone as TikTok's", () => {
+    const base = requirements({ productLinkRequirement: "" });
+    const tiktok = generateMessage(
+      task({ contactMethod: "TikTok DM" }),
+      "TikTok DM",
+      { ...base, platform: "tiktok" },
+    );
+    const instagram = generateMessage(
+      task({ contactMethod: "Instagram DM" }),
+      "Instagram DM",
+      { ...base, platform: "instagram" },
+    );
+
+    // Not identical — the link requirement differs — but the same shape, which
+    // is what branching on channel *style* rather than channel name buys.
+    expect(instagram.english.split(". ").length).toBe(
+      tiktok.english.split(". ").length,
     );
   });
 });

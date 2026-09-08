@@ -14,6 +14,14 @@ import {
   type ProductCategoryId,
 } from "./productCategories";
 import {
+  DEFAULT_PLATFORM,
+  channelStyle,
+  isDirectMessage,
+  isShortFormChannel,
+  platformOf,
+  platformSpec,
+} from "./platforms";
+import {
   DEFAULT_CREATOR_TIER,
   emailSubjectFor,
   getScriptVariant,
@@ -28,12 +36,23 @@ import {
 import type {
   Channel,
   CollaborationTerms,
+  Platform,
   CommunicationAction,
   FollowUpHistoryEntry,
   GeneratedMessage,
   Task,
   UrgencyLevel,
 } from "./types";
+
+/**
+ * What the brief says about the product link when the campaign has not written
+ * its own requirement. Every call site used to hardcode the TikTok Shop
+ * wording, which would have told an Instagram creator to attach a link that
+ * does not exist there.
+ */
+function linkFallbackEn(requirements: { platform?: Platform }): string {
+  return platformSpec(platformOf(requirements)).productLinkFallbackEn;
+}
 
 export const CHANNELS: Channel[] = [
   "TikTok DM",
@@ -51,6 +70,11 @@ export type CreatorFilmingRequirements = {
   avoidShots: string;
   productLinkRequirement: string;
   referenceVideoLinks: string;
+  /**
+   * Which platform's conventions the brief should follow. Absent means TikTok,
+   * which is what every campaign saved before platforms existed is.
+   */
+  platform?: Platform;
   requirements: string[];
   keyContentPoints: string[];
   referenceLinks?: string[];
@@ -772,7 +796,10 @@ function toEnglishProductName(
   return translateProductName(product, categoryId);
 }
 
-function toEnglishRequirement(requirement: string): string {
+function toEnglishRequirement(
+  requirement: string,
+  platform: Platform = DEFAULT_PLATFORM,
+): string {
   const normalized = requirement.trim();
   if (!normalized) return "";
 
@@ -793,7 +820,7 @@ function toEnglishRequirement(requirement: string): string {
     (normalized.includes("产品链接") ||
       normalized.toLowerCase().includes("link"))
   )
-    return "include the TikTok Shop product link";
+    return platformSpec(platform).productLinkFallbackEn;
 
   // Common phrasings that are not category-specific. Without these, any
   // campaign that words its requirements slightly differently loses the line.
@@ -810,7 +837,7 @@ function toEnglishRequirement(requirement: string): string {
     return `keep each video at least ${looseDurationMatch[1]} seconds`;
 
   if (/挂车|小黄车|购物车/.test(normalized))
-    return "include the TikTok Shop product link";
+    return platformSpec(platform).productLinkFallbackEn;
   if (/原创/.test(normalized)) return "post original content";
   if (/出镜/.test(normalized)) return "appear on camera";
   if (/(?:真实)?使用产品|实际使用/.test(normalized))
@@ -881,7 +908,7 @@ function partialCompletionGuidelinesLine(
   filmingRequirements: CreatorFilmingRequirements,
   hasReferenceLinks: boolean,
 ): string {
-  return `For the remaining video, please keep following the filming guidelines we shared${hasReferenceLinks ? " and reference direction" : ""}, and ${(englishOnly(filmingRequirements.productLinkRequirement) || "make sure the TikTok Shop product link is attached").replace(/^please\s+/i, "")}.`;
+  return `For the remaining video, please keep following the filming guidelines we shared${hasReferenceLinks ? " and reference direction" : ""}, and ${(englishOnly(filmingRequirements.productLinkRequirement) || linkFallbackEn(filmingRequirements)).replace(/^please\s+/i, "")}.`;
 }
 
 function englishOnly(value: string): string {
@@ -894,7 +921,7 @@ function shortFilmingReminder(
 ): string {
   const linkRequirement =
     englishOnly(filmingRequirements.productLinkRequirement) ||
-    "make sure the TikTok Shop product link is attached";
+    linkFallbackEn(filmingRequirements);
   const referenceDirection = hasReferenceLinks
     ? " and the reference direction"
     : "";
@@ -928,16 +955,26 @@ function fullFilmingBriefLine(
   const videoLength =
     englishOnly(filmingRequirements.videoLength) ||
     filmingRequirements.requirements
-      .map(toEnglishRequirement)
+      .map((item) =>
+        toEnglishRequirement(item, platformOf(filmingRequirements)),
+      )
       .find((item) => item.includes("seconds")) ||
-    toEnglishRequirement(filmingRequirements.videoLength) ||
+    toEnglishRequirement(
+      filmingRequirements.videoLength,
+      platformOf(filmingRequirements),
+    ) ||
     "";
   const videoCount =
     englishOnly(filmingRequirements.videoCount) ||
     filmingRequirements.requirements
-      .map(toEnglishRequirement)
+      .map((item) =>
+        toEnglishRequirement(item, platformOf(filmingRequirements)),
+      )
       .find((item) => item.startsWith("complete ")) ||
-    toEnglishRequirement(filmingRequirements.videoCount) ||
+    toEnglishRequirement(
+      filmingRequirements.videoCount,
+      platformOf(filmingRequirements),
+    ) ||
     "";
   const avoidShots = translateAvoidShots(
     filmingRequirements.avoidShots,
@@ -945,7 +982,7 @@ function fullFilmingBriefLine(
   );
   const linkRequirement =
     englishOnly(filmingRequirements.productLinkRequirement) ||
-    "include the TikTok Shop product link when posting";
+    `${linkFallbackEn(filmingRequirements)} when posting`;
   const pieces = [
     "Please follow the filming guidelines we shared in this product-specific filming brief",
   ];
@@ -1131,6 +1168,7 @@ export function generateMessage(
     );
   } else if (scenario === "Sample In Transit Reminder") {
     english = sampleInTransitMessage(
+      platformOf(filmingRequirements),
       channel,
       name,
       product,
@@ -1145,6 +1183,7 @@ export function generateMessage(
     );
   } else if (scenario === "Creator Reply Follow-up") {
     english = creatorReplyMessage(
+      platformOf(filmingRequirements),
       channel,
       name,
       product,
@@ -1156,6 +1195,7 @@ export function generateMessage(
     );
   } else if (scenario === "Partial Video Completion Follow-up") {
     english = partialCompletionMessage(
+      platformOf(filmingRequirements),
       channel,
       name,
       remainingVideos,
@@ -1190,7 +1230,9 @@ export function generateMessage(
       label,
       angle,
     })),
-    ...(channel === "Email" ? emailSubjectFor(scenario, scriptContext) : {}),
+    ...(channelStyle(channel) === "email"
+      ? emailSubjectFor(scenario, scriptContext)
+      : {}),
   };
 }
 
@@ -1225,6 +1267,7 @@ function renderVariant(
 }
 
 function sampleInTransitMessage(
+  platform: Platform,
   channel: Channel,
   name: string,
   product: string,
@@ -1232,17 +1275,17 @@ function sampleInTransitMessage(
 ): string {
   const reminder = filmingRequirementsReminder.trim();
   const compactRequest =
-    `Hi ${name}, the ${product} sample is on the way. While it is in transit, we wanted to share the key filming requirements so you can plan the content in advance. Please review this product-specific brief, prepare the required scenes and selling points, follow the required video length and quantity, and make sure the TikTok Shop product link is attached when posting. No posting is needed before the sample is delivered. Once the sample arrives, please let us know when you expect to start filming after receiving the sample and share your expected posting schedule. Thank you. ${reminder}`
+    `Hi ${name}, the ${product} sample is on the way. While it is in transit, we wanted to share the key filming requirements so you can plan the content in advance. Please review this product-specific brief, prepare the required scenes and selling points, follow the required video length and quantity, and ${platformSpec(platform).productLinkFallbackEn} when posting. No posting is needed before the sample is delivered. Once the sample arrives, please let us know when you expect to start filming after receiving the sample and share your expected posting schedule. Thank you. ${reminder}`
       .replace(/\s+/g, " ")
       .trim();
 
-  if (channel === "TikTok DM" || channel === "WhatsApp") return compactRequest;
+  if (isShortFormChannel(channel)) return compactRequest;
 
   return `Hi ${name},
 
 The sample for the ${product} collaboration has been shipped and is currently on the way. While it is in transit, we wanted to share the key filming requirements so you can plan the content in advance.
 
-Please review this product-specific brief, prepare the required scenes and selling points, follow the required video length and quantity, and make sure the TikTok Shop product link is attached when posting. No posting is needed before the sample is delivered. ${reminder}
+Please review this product-specific brief, prepare the required scenes and selling points, follow the required video length and quantity, and ${platformSpec(platform).productLinkFallbackEn} when posting. No posting is needed before the sample is delivered. ${reminder}
 
 Once the sample arrives, please let us know when you expect to start filming after receiving the sample and share your expected posting schedule.
 
@@ -1257,13 +1300,13 @@ function logisticsExceptionMessage(
 ): string {
   const reminder = filmingRequirementsReminder.trim();
 
-  if (channel === "TikTok DM") {
+  if (isDirectMessage(channel)) {
     return `Hi ${name}, I’m checking in on the ${product} sample shipment. It still appears to be in transit on our side. Have you received it or seen any delivery update? Please let us know if there is any delivery issue. Once it arrives, we can move forward with filming based on the guidelines. ${reminder}`
       .replace(/\s+/g, " ")
       .trim();
   }
 
-  if (channel === "TikTok Shop Affiliate Message") {
+  if (channelStyle(channel) === "affiliate") {
     return `Hi ${name},
 
 I’m checking in on the sample shipment for the ${product} collaboration. The package appears to still be in transit on our side, so I wanted to confirm whether you’ve received it or seen any delivery updates.
@@ -1273,7 +1316,7 @@ Please let us know if there is any issue with the delivery. Once the sample arri
 Thank you.`;
   }
 
-  if (channel === "WhatsApp") {
+  if (channelStyle(channel) === "whatsapp") {
     return `Hi ${name}, I’m checking in on the ${product} sample shipment. It still appears to be in transit on our side. Could you confirm whether you have received it or seen any delivery updates? Please let us know if there is any delivery issue. Once it arrives, we can move forward with the filming plan. ${reminder}`
       .replace(/\s+/g, " ")
       .trim();
@@ -1290,6 +1333,7 @@ Brand Team`;
 }
 
 function partialCompletionMessage(
+  platform: Platform,
   channel: Channel,
   name: string,
   remainingVideos: string,
@@ -1300,13 +1344,13 @@ function partialCompletionMessage(
   )
     ? ` ${filmingRequirementsReminder.slice(filmingRequirementsReminder.indexOf("You can also use these reference videos"))}`
     : "";
-  const core = `Thank you for posting the first video. The content looks good, and we’re preparing to review it for ad testing. We’ve noted it on our side. There is still ${remainingVideos} for this collaboration. Could you please confirm when you expect to post the second video? Could you please confirm when you expect to post the remaining video? Please confirm the expected posting date for the remaining video so we can keep the collaboration timeline clear. Please make sure the TikTok Shop product link is attached when posting. Thank you.`;
+  const core = `Thank you for posting the first video. The content looks good, and we’re preparing to review it for ad testing. We’ve noted it on our side. There is still ${remainingVideos} for this collaboration. Could you please confirm when you expect to post the second video? Could you please confirm when you expect to post the remaining video? Please confirm the expected posting date for the remaining video so we can keep the collaboration timeline clear. Please ${platformSpec(platform).productLinkFallbackEn} when posting. Thank you.`;
 
-  if (channel === "TikTok DM" || channel === "WhatsApp") {
+  if (isShortFormChannel(channel)) {
     return `Hi ${name}, ${core}${partialReferenceLinks}`;
   }
 
-  if (channel === "TikTok Shop Affiliate Message") {
+  if (channelStyle(channel) === "affiliate") {
     return `Hi ${name},
 
 ${core}
@@ -1624,6 +1668,7 @@ function replyAcknowledgementLine(context: CreatorReplyContext): string {
 function replyIntentLines(
   context: CreatorReplyContext,
   filmingRequirementsReminder: string,
+  platform: Platform,
 ): string[] {
   const lines: string[] = [];
 
@@ -1668,7 +1713,7 @@ function replyIntentLines(
 
   if (context.intentSignals.has("product-link")) {
     lines.push(
-      "Please make sure the TikTok Shop product link is attached when you post, and tag the brand account if required.",
+      `Please ${platformSpec(platform).productLinkFallbackEn} when you post, and tag the brand account if required.`,
     );
   }
 
@@ -1687,7 +1732,7 @@ function replyIntentLines(
     filmingRequirementsReminder &&
     !lines.some((line) => line.includes("60-second"))
   ) {
-    lines.push(filmingBriefLine(filmingRequirementsReminder));
+    lines.push(filmingBriefLine(filmingRequirementsReminder, platform));
   }
 
   return lines;
@@ -1735,6 +1780,7 @@ function extractTimeline(value: string): string {
 function englishInstructionFromChinese(
   value: string,
   kind: "focus" | "goal" | "concession" | "relationship",
+  platform: Platform,
 ): string {
   const normalized = normalizeForScenario(value);
   const rawNormalized = value.trim().toLowerCase();
@@ -1751,7 +1797,9 @@ function englishInstructionFromChinese(
   if (/60|时长|秒|太长/.test(normalized))
     parts.push("Explain the 60-second requirement clearly.");
   if (/挂车|产品链接|小黄车|shop/.test(normalized))
-    parts.push("Remind the creator to attach the TikTok Shop product link.");
+    parts.push(
+      `Remind the creator to ${platformSpec(platform).productLinkFallbackEn}.`,
+    );
   if (/tag|品牌账号/.test(normalized))
     parts.push("Remind the creator to tag the brand account.");
   if (/物流|快递|包裹|没收到|未收到/.test(normalized))
@@ -1765,7 +1813,9 @@ function englishInstructionFromChinese(
   if (/确认是否继续|是否继续|继续合作/.test(normalized))
     parts.push("Confirm whether the collaboration can continue.");
   if (/不接受不挂车/.test(normalized))
-    parts.push("Do not accept posting without the TikTok Shop product link.");
+    parts.push(
+      `Do not accept posting unless they ${platformSpec(platform).productLinkFallbackEn}.`,
+    );
   if (/可以短一点|短一点/.test(normalized))
     parts.push("A slightly shorter video is acceptable.");
   const minSeconds = rawNormalized.match(
@@ -1798,8 +1848,9 @@ function englishInstructionFromChinese(
 function userDirectionText(
   value: string,
   kind: "focus" | "goal" | "concession" | "relationship",
+  platform: Platform,
 ): string {
-  const translated = englishInstructionFromChinese(value, kind);
+  const translated = englishInstructionFromChinese(value, kind, platform);
   const cleaned = sanitizeEnglishText(value);
   return [translated, cleaned].filter(Boolean).join(" ");
 }
@@ -1808,10 +1859,15 @@ function buildCreatorReplyContext(
   task: Task,
   userReplyFocus: string,
   personalization: CreatorReplyPersonalization,
+  platform: Platform,
 ): CreatorReplyContext {
   const reply = creatorReplySource(task);
-  const focusText = userDirectionText(userReplyFocus, "focus");
-  const goalText = userDirectionText(personalization.replyGoal ?? "", "goal");
+  const focusText = userDirectionText(userReplyFocus, "focus", platform);
+  const goalText = userDirectionText(
+    personalization.replyGoal ?? "",
+    "goal",
+    platform,
+  );
   return {
     reply,
     intent: detectCreatorReplyIntent(reply),
@@ -1825,10 +1881,12 @@ function buildCreatorReplyContext(
     cleanRelationshipNote: userDirectionText(
       personalization.relationshipNote ?? "",
       "relationship",
+      platform,
     ),
     concessionText: userDirectionText(
       `${personalization.acceptableConcession ?? ""} ${userReplyFocus}`,
       "concession",
+      platform,
     ),
     tone: personalization.replyTone ?? "中立专业",
     intentSignals: detectReplyIntentSignals(
@@ -1868,7 +1926,10 @@ function toneClosing(context: CreatorReplyContext): string {
   return "";
 }
 
-function productLinkReminder(context: CreatorReplyContext): string {
+function productLinkReminder(
+  context: CreatorReplyContext,
+  platform: Platform,
+): string {
   if (
     context.intent === "package-not-arrived" ||
     context.intent === "cannot-continue"
@@ -1878,8 +1939,8 @@ function productLinkReminder(context: CreatorReplyContext): string {
     context.focusIntent === "product-link" ||
     context.goalIntent === "product-link";
   return isExplicit
-    ? "Please make sure the TikTok Shop product link is attached when you post."
-    : "Please make sure the TikTok Shop product link is attached and continue following the filming guidelines we shared.";
+    ? `Please ${platformSpec(platform).productLinkFallbackEn} when you post.`
+    : `Please ${platformSpec(platform).productLinkFallbackEn} and continue following the filming guidelines we shared.`;
 }
 
 function videoLengthRequirement(context: CreatorReplyContext): string {
@@ -1890,10 +1951,13 @@ function videoLengthRequirement(context: CreatorReplyContext): string {
   return `I understand the concern about the video length. ${concessionLine}`;
 }
 
-function filmingBriefLine(filmingRequirementsReminder: string): string {
+function filmingBriefLine(
+  filmingRequirementsReminder: string,
+  platform: Platform,
+): string {
   return (
     filmingRequirementsReminder ||
-    "Please follow the filming guidelines we shared, show the main product use clearly, tag the brand account if required, and attach the TikTok Shop product link."
+    `Please follow the filming guidelines we shared, show the main product use clearly, tag the brand account if required, and ${platformSpec(platform).productLinkFallbackEn}.`
   );
 }
 
@@ -1995,17 +2059,20 @@ function creatorReplyLines(
   filmingRequirementsReminder: string,
   personalization: CreatorReplyPersonalization,
   terms: CollaborationTerms,
+  platform: Platform,
 ): string[] {
   const context = buildCreatorReplyContext(
     task,
     userReplyFocus,
     personalization,
+    platform,
   );
   const lines: string[] = [];
   const relationship = relationshipSentence(context);
   const specificFocusLines = replyIntentLines(
     context,
     filmingRequirementsReminder,
+    platform,
   );
   const businessLines = businessIntentLines(context, product, terms);
   const hasSpecificFocus = hasSpecificReplyIntent(context);
@@ -2037,14 +2104,14 @@ function creatorReplyLines(
     lines.push(
       `Thank you for the update. I’ll note that you’re planning to complete the ${product} content ${context.timeline}.`,
     );
-    const reminder = productLinkReminder(context);
+    const reminder = productLinkReminder(context, platform);
     if (reminder) lines.push(reminder);
   } else if (context.intent === "video-length") {
     lines.push(videoLengthRequirement(context));
-    const reminder = productLinkReminder({
-      ...context,
-      focusIntent: "product-link",
-    });
+    const reminder = productLinkReminder(
+      { ...context, focusIntent: "product-link" },
+      platform,
+    );
     if (reminder) lines.push(reminder);
   } else if (context.intent === "package-not-arrived") {
     lines.push(
@@ -2055,7 +2122,7 @@ function creatorReplyLines(
     lines.push(
       "Of course — here is the main filming direction for this collaboration.",
     );
-    lines.push(filmingBriefLine(filmingRequirementsReminder));
+    lines.push(filmingBriefLine(filmingRequirementsReminder, platform));
   } else if (context.intent === "cannot-continue") {
     lines.push(
       "Thank you for letting us know. We will update the campaign status on our side.",
@@ -2079,6 +2146,7 @@ function creatorReplyLines(
 }
 
 function creatorReplyMessage(
+  platform: Platform,
   channel: Channel,
   name: string,
   product: string,
@@ -2095,10 +2163,11 @@ function creatorReplyMessage(
     filmingRequirementsReminder,
     personalization,
     terms,
+    platform,
   );
   const body = lines.join(" ");
 
-  if (channel === "Email") {
+  if (channelStyle(channel) === "email") {
     return `Hi ${name},
 
 ${lines.join("\n\n")}
@@ -2107,7 +2176,7 @@ Best,
 Brand Team`;
   }
 
-  if (channel === "TikTok Shop Affiliate Message") {
+  if (channelStyle(channel) === "affiliate") {
     return `Hi ${name},
 
 ${lines.join("\n\n")}
@@ -2115,7 +2184,7 @@ ${lines.join("\n\n")}
 Thank you.`;
   }
 
-  if (channel === "WhatsApp") {
+  if (channelStyle(channel) === "whatsapp") {
     return `Hi ${name}, thank you for the update — ${body.replace(/^Thank you for the update\.\s*/i, "")}`
       .replace(/\s+/g, " ")
       .trim();
@@ -2138,7 +2207,7 @@ function byChannel(
 ): string {
   const cleanReminder = filmingRequirementsReminder.trim();
 
-  if (channel === "TikTok DM") {
+  if (isDirectMessage(channel)) {
     const limit = (highRisk ? 4 : 3) + extraSentences;
     const sentences = request.split(". ").slice(0, limit);
     const joined = sentences.join(". ");
@@ -2151,7 +2220,7 @@ function byChannel(
       .trim();
   }
 
-  if (channel === "TikTok Shop Affiliate Message") {
+  if (channelStyle(channel) === "affiliate") {
     const closing = highRisk
       ? "Thank you."
       : "This helps us keep the collaboration timeline clear.";
@@ -2160,7 +2229,7 @@ function byChannel(
       .trim();
   }
 
-  if (channel === "WhatsApp") {
+  if (channelStyle(channel) === "whatsapp") {
     const closing = highRisk
       ? "Thank you."
       : "A quick update is fine so we can keep the collaboration timeline clear.";
@@ -2197,6 +2266,10 @@ function buildChineseExplanation(
     "TikTok DM": "TikTok DM 版本更短、更自然，适合快速提醒，不会显得强势。",
     "TikTok Shop Affiliate Message":
       "TikTok Shop 达人联盟消息更完整，明确说明合作背景和下一步动作。",
+    "Instagram DM":
+      "Instagram 私信同样走短句路线，语气偏轻松，不要一次抛太多信息。",
+    "Facebook Messenger":
+      "Messenger 私信偏日常对话，先确认意向再给细节，避免一上来就长篇。",
     Email: "邮件版本结构更正式，包含问候、背景、请求、下一步和结尾。",
     WhatsApp: "WhatsApp 版本保持聊天感，但比 DM 稍微更详细，方便对方快速回复。",
   };

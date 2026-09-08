@@ -5,6 +5,7 @@ import {
 import { demoCampaigns, isDemoMode } from "./demoMode";
 import { detectProductCategory, getProductCategory } from "./productCategories";
 import type { CollaborationTerms, CreatorRow, Campaign, Store } from "./types";
+import { platformOf } from "./platforms";
 
 export const CAMPAIGNS_STORAGE_KEY = "tiktok-creator-sop-tool.campaigns.v1";
 export const DEFAULT_STORE_ID = "default-store";
@@ -414,6 +415,7 @@ export function campaignToFilmingRequirements(
   const referenceLinks =
     campaign.referenceLinks ?? fallback.referenceLinks ?? [];
   return {
+    platform: platformOf(campaign),
     productName: campaign.productName || fallback.productName,
     requiredScenes,
     sellingPoints: campaign.sellingPoints || fallback.sellingPoints,

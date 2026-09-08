@@ -31,6 +31,7 @@ function createProps(
           renameProduct: vi.fn(),
           selectCategory: vi.fn(),
           applyCategoryPreset: vi.fn(),
+          selectPlatform: vi.fn(),
           selectCollabModel: vi.fn(),
           selectOrderMethod: vi.fn(),
           updateDiscountCode: vi.fn(),

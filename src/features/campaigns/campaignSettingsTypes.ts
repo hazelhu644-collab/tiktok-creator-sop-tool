@@ -1,5 +1,11 @@
 import type { ProductCategoryId } from "../../productCategories";
-import type { Campaign, CollabModel, OrderMethod, Store } from "../../types";
+import type {
+  Campaign,
+  CollabModel,
+  OrderMethod,
+  Store,
+  Platform,
+} from "../../types";
 
 export type CampaignSettingsOption = {
   value: string;
@@ -22,6 +28,7 @@ export type CampaignSettingsTargetView = {
   /** True when the category was inferred rather than chosen by the operator. */
   categoryIsDetected: boolean;
   /** Commercial terms, with defaults already applied for display. */
+  platform: Platform;
   collabModel: CollabModel;
   discountCode: string;
   audienceDiscount: string;
@@ -63,6 +70,7 @@ export type CampaignSettingsActions = {
   selectCategory: (categoryId: ProductCategoryId) => void;
   /** Overwrite the filming fields with the current category's preset. */
   applyCategoryPreset: () => void;
+  selectPlatform: (value: Platform) => void;
   selectCollabModel: (value: CollabModel) => void;
   selectOrderMethod: (value: OrderMethod) => void;
   updateDiscountCode: (value: string) => void;
