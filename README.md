@@ -28,7 +28,6 @@ Built with ChatGPT + Codex for creator collaboration operations.
 - Multi-stage creator pipeline
 - Local creator workflow and message generation without required API keys
 - Optional DeepSeek integration for creator reply translation and personalized replies
-- Optional OpenAI integration for filming-requirement drafts
 
 ---
 
@@ -318,9 +317,8 @@ explicit rejection locks the app, while an unreachable server leaves access
 alone, so a buyer offline does not lose the tool they paid for.
 
 Because the app is client-side, a determined technical user can bypass the UI
-gate. The server-side guard on `/api/deepseek-reply` and
-`/api/generate-filming-requirements` is what actually protects the part that
-costs money — those endpoints refuse an unlicensed request before calling any
+gate. The server-side guard on `/api/deepseek-reply` is what actually protects
+the part that costs money — it refuses an unlicensed request before calling the
 provider.
 
 ### Environment variables
@@ -338,8 +336,6 @@ Optional:
 LICENSE_REVOKED_SERIALS=ABCDEFGH,JKMNPQRS   # serials to stop accepting
 DEEPSEEK_API_KEY=...                        # creator reply translation
 DEEPSEEK_MODEL=deepseek-chat
-OPENAI_API_KEY=...                          # filming-requirement drafts
-OPENAI_MODEL=gpt-4o-mini
 ```
 
 Purchase-page copy is build-time configuration, so these are baked into the
@@ -439,11 +435,9 @@ credentials for those purposes.
 - Creator database search, filtering, status management, and archiving
 - Local creator message templates and follow-up message generation
 - Optional DeepSeek reply translation and personalized reply generation
-- OpenAI-backed filming-requirements draft API endpoint
 - Content review workflow and ad-ready asset tracking
 - Multi-store and multi-product campaign configuration
 - Safe Demo Mode with isolated fake data (`?demo=1`)
-- Direct in-app OpenAI filming-requirements draft generation
 - Multi-angle script library with a per-creator variant switcher
 - Relationship-tier tone layering for outreach scripts
 - Product-category presets and lexicons for non-pet campaigns

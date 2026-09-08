@@ -4,7 +4,20 @@ import reactHooks from "eslint-plugin-react-hooks";
 import prettierConfig from "eslint-config-prettier";
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules", ".worktrees", "tsconfig.tsbuildinfo"] },
+  {
+    // `.claude/worktrees` holds throwaway checkouts of this same repo. Each
+    // carries its own tsconfig, which leaves typescript-eslint unable to pick
+    // a single tsconfigRootDir and fails every file with a parsing error —
+    // so `npm run lint` is unusable locally while one exists, and a real
+    // error can reach CI unnoticed.
+    ignores: [
+      "dist",
+      "node_modules",
+      ".worktrees",
+      ".claude",
+      "tsconfig.tsbuildinfo",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

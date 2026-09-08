@@ -5,16 +5,7 @@ import type {
 } from "./settingsTypes";
 
 export function SettingsPage({ data, uiState, actions }: SettingsPageProps) {
-  const {
-    campaignSettingsProps,
-    generatedPrompt,
-    promptCopyStatus,
-    aiDraft,
-    aiDraftLoading,
-    aiDraftError,
-    canApplyAiDraft,
-    aiDraftAppliedTo,
-  } = data;
+  const { campaignSettingsProps, generatedPrompt, promptCopyStatus } = data;
   const { promptHelperOpen, promptHelperForm } = uiState;
 
   const textField = (field: SettingsPromptHelperField, label: string) => (
@@ -37,8 +28,8 @@ export function SettingsPage({ data, uiState, actions }: SettingsPageProps) {
           <div>
             <h2>辅助生成拍摄要求（可选）</h2>
             <p className="muted">
-              可以生成提示词自己复制到 ChatGPT，也可以直接用 AI
-              生成草稿再决定是否应用到当前产品项目。
+              填好产品信息，生成一段提示词，复制到 ChatGPT
+              里跑，再把结果填回上方的产品项目设置。
             </p>
           </div>
           <button
@@ -71,81 +62,15 @@ export function SettingsPage({ data, uiState, actions }: SettingsPageProps) {
             </label>
 
             <div className="inline-actions">
-              <button
-                type="button"
-                onClick={actions.generateDraftWithAi}
-                disabled={aiDraftLoading}
-              >
-                {aiDraftLoading ? "AI 生成中…" : "用 AI 直接生成草稿"}
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={actions.generatePrompt}
-              >
+              <button type="button" onClick={actions.generatePrompt}>
                 生成可复制提示词
               </button>
             </div>
             <p className="muted">
-              「用 AI 直接生成草稿」会调用 OpenAI，需要部署环境配置
-              OPENAI_API_KEY；生成后仍需你确认才会写入产品项目。
+              生成后复制到 ChatGPT（或任何你在用的
+              AI）里跑，把结果填回上方的产品项目设置。
+              这一步不消耗任何接口额度。
             </p>
-
-            {aiDraftLoading && (
-              <p className="ai-status" role="status">
-                正在调用 AI 生成拍摄要求草稿…
-              </p>
-            )}
-            {aiDraftError && (
-              <p className="error" role="alert">
-                {aiDraftError}
-              </p>
-            )}
-            {aiDraftAppliedTo && (
-              <p className="ai-status">
-                已把草稿应用到「{aiDraftAppliedTo}
-                」，可在上方产品项目设置中继续修改。
-              </p>
-            )}
-
-            {aiDraft && (
-              <div className="ai-draft">
-                <h3>AI 草稿：{aiDraft.productName}</h3>
-                <strong>达人拍摄要求</strong>
-                <ul>
-                  {aiDraft.requirements.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-                <strong>重点拍摄内容</strong>
-                <ul>
-                  {aiDraft.priorities.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-                <div className="inline-actions">
-                  <button
-                    type="button"
-                    onClick={actions.applyAiDraft}
-                    disabled={!canApplyAiDraft}
-                  >
-                    应用到当前产品项目
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={actions.dismissAiDraft}
-                  >
-                    放弃这版草稿
-                  </button>
-                </div>
-                {!canApplyAiDraft && (
-                  <p className="muted">
-                    当前没有可写入的产品项目，请先在上方新增一个产品。
-                  </p>
-                )}
-              </div>
-            )}
 
             {generatedPrompt && (
               <>
