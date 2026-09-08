@@ -83,6 +83,18 @@ describe("LicenseGate", () => {
     expect(await screen.findByText("付费内容")).toBeInTheDocument();
   });
 
+  it("tells a locked-out visitor exactly how to buy", async () => {
+    // The purchase copy is the whole sales flow: add the WeChat ID, pay there,
+    // get a key back. A page that renders without it is a dead storefront.
+    renderGate();
+
+    expect(await screen.findByText("el_hazel")).toBeInTheDocument();
+    expect(screen.getByText(/微信搜索/)).toBeInTheDocument();
+    expect(screen.getByText(/备注/)).toBeInTheDocument();
+    expect(screen.getByText(/转账 ¥49/)).toBeInTheDocument();
+    expect(screen.queryByText(/付款方式还没有配置/)).not.toBeInTheDocument();
+  });
+
   it("lets the demo through without a key, so buyers can look first", async () => {
     demoMode.mockReturnValue(true);
 
