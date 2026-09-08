@@ -212,6 +212,19 @@ const navIcons: Record<ModuleKey, string> = {
   settings: "⚙",
 };
 
+/**
+ * Nav is grouped rather than flat. Nine items was already the practical
+ * ceiling for a single list, and this tool is growing — more features, and
+ * eventually other platforms beyond TikTok. Groups give those somewhere to
+ * land without the sidebar becoming a wall of equally-weighted links.
+ */
+const navGroups: Array<{ label: string; keys: ModuleKey[] }> = [
+  { label: "每日", keys: ["dashboard", "followup"] },
+  { label: "达人", keys: ["creators", "rounds", "samples"] },
+  { label: "内容", keys: ["templates", "review", "ads"] },
+  { label: "系统", keys: ["settings"] },
+];
+
 const navItems: Array<{ key: ModuleKey; label: string; helper: string }> = [
   { key: "dashboard", label: "今日工作台", helper: "产品优先日常跟进" },
   { key: "followup", label: "达人跟进中心", helper: "同工作台处理队列" },
@@ -4259,17 +4272,27 @@ function App() {
           </div>
         </div>
         <nav aria-label="主导航">
-          {navItems.map((item) => (
-            <button
-              type="button"
-              key={item.key}
-              className={activeModule === item.key ? "active" : ""}
-              onClick={() => setActiveModule(item.key)}
-            >
-              <i>{navIcons[item.key]}</i>
-              <span>{item.label}</span>
-              <small>{item.helper}</small>
-            </button>
+          {navGroups.map((group) => (
+            <div className="nav-group" key={group.label}>
+              <p className="nav-group-label">{group.label}</p>
+              {group.keys.map((key) => {
+                const item = navItems.find((entry) => entry.key === key);
+                if (!item) return null;
+
+                return (
+                  <button
+                    type="button"
+                    key={item.key}
+                    className={activeModule === item.key ? "active" : ""}
+                    onClick={() => setActiveModule(item.key)}
+                  >
+                    <i>{navIcons[item.key]}</i>
+                    <span>{item.label}</span>
+                    <small>{item.helper}</small>
+                  </button>
+                );
+              })}
+            </div>
           ))}
         </nav>
       </aside>
