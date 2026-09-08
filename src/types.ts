@@ -2,8 +2,19 @@ import type { ProductCategoryId } from "./productCategories";
 
 export type Priority = "Highest" | "High" | "Medium" | "Low" | "None";
 
+/**
+ * Where a creator lives. Absent on campaigns saved before platforms existed,
+ * and those are all TikTok — see `DEFAULT_PLATFORM`.
+ */
+export type Platform = "tiktok" | "instagram" | "facebook";
+
 export type Channel =
-  "TikTok DM" | "TikTok Shop Affiliate Message" | "Email" | "WhatsApp";
+  | "TikTok DM"
+  | "TikTok Shop Affiliate Message"
+  | "Instagram DM"
+  | "Facebook Messenger"
+  | "Email"
+  | "WhatsApp";
 
 export type VideoProgressNormalization = {
   normalized: string;
@@ -208,6 +219,12 @@ export type GeneratedMessage = {
 
 export type Campaign = {
   id: string;
+  /**
+   * Which platform this campaign runs on. Absent on every campaign saved
+   * before platforms existed, and all of those are TikTok, so the whole
+   * codebase reads this through `platformOf` rather than directly.
+   */
+  platform?: Platform;
   productId?: string;
   storeId?: string;
   storeName?: string;

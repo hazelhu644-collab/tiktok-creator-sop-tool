@@ -4,6 +4,8 @@ import {
 } from "../../productCategories";
 import type { CollabModel, OrderMethod } from "../../types";
 import type { CampaignSettingsPageProps } from "./campaignSettingsTypes";
+import { PLATFORM_SPECS, platformSpec } from "../../platforms";
+import type { Platform } from "../../types";
 
 export function CampaignSettingsPage({
   data,
@@ -278,6 +280,21 @@ export function CampaignSettingsPage({
           </div>
           <div className="settings-form campaign-settings">
             <label>
+              达人平台
+              <select
+                value={target.platform}
+                onChange={(event) =>
+                  actions.selectPlatform(event.target.value as Platform)
+                }
+              >
+                {PLATFORM_SPECS.map((spec) => (
+                  <option key={spec.id} value={spec.id}>
+                    {spec.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
               合作模式
               <select
                 value={target.collabModel}
@@ -285,9 +302,11 @@ export function CampaignSettingsPage({
                   actions.selectCollabModel(event.target.value as CollabModel)
                 }
               >
-                <option value="affiliate-link">
-                  挂车联盟（TikTok Shop 商品链接）
-                </option>
+                {platformSpec(target.platform).hasShop && (
+                  <option value="affiliate-link">
+                    挂车联盟（TikTok Shop 商品链接）
+                  </option>
+                )}
                 <option value="discount-code">折扣码寄样（达人专属码）</option>
               </select>
             </label>

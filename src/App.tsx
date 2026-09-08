@@ -32,7 +32,6 @@ import {
   parseRequiredVideos,
 } from "./sopRules";
 import {
-  CHANNELS,
   defaultCollaborationTerms,
   defaultCreatorFilmingRequirements,
   generateMessage,
@@ -84,6 +83,12 @@ import { RoundReviewPage } from "./features/rounds/RoundReviewPage";
 import type { RoundSummary } from "./features/rounds/roundReviewTypes";
 import { exitDemoModeUrl, isDemoMode } from "./demoMode";
 import { accountAccessToken } from "./account";
+import {
+  channelsForPlatform,
+  platformOf,
+  platformSpec,
+  resolveChannelForPlatform,
+} from "./platforms";
 import { activeLicenseKey } from "./license";
 import type { SettingsPromptHelperField } from "./features/settings/settingsTypes";
 import type {
@@ -1238,6 +1243,15 @@ function App() {
   );
   const message = messageOverride?.message ?? localMessage;
   const messageSource: MessageSource = messageOverride?.source ?? "local";
+
+  /**
+   * Which platform the composer is working in. The creator's own campaign
+   * decides it — the store/product filter above is often "全部产品", and a
+   * message is always written for one specific creator.
+   */
+  const composerPlatform = platformOf(
+    (selectedTask ? campaignForRow(selectedTask) : undefined) ?? activeCampaign,
+  );
 
   const selectedTemplateCreator =
     visibleRows.find((row) => row.id === templateCreatorId) ??
@@ -2999,7 +3013,7 @@ function App() {
           queueItems: dashboardQueueItems,
           selectedCreator: dashboardSelectedCreator,
           hasNextTask: Boolean(nextTask),
-          channelOptions: CHANNELS,
+          channelOptions: channelsForPlatform(composerPlatform),
           messageComposerProps: dashboardMessageComposerProps,
         }}
         uiState={{
@@ -3227,7 +3241,7 @@ function App() {
                 value={channel}
                 onChange={(event) => setChannel(event.target.value as Channel)}
               >
-                {CHANNELS.map((item) => (
+                {channelsForPlatform(composerPlatform).map((item) => (
                   <option key={item}>{item}</option>
                 ))}
               </select>
@@ -4068,6 +4082,7 @@ function App() {
                 targetCampaign.keyContentPoints,
               ),
             categoryIsDetected: !targetCampaign.categoryId,
+            platform: platformOf(targetCampaign),
             collabModel:
               targetCampaign.collabModel ??
               defaultCollaborationTerms.collabModel,
@@ -4168,6 +4183,21 @@ function App() {
                   tone: "success",
                   text: `已套用「${category.label}」预设拍摄要求。`,
                 });
+              },
+              selectPlatform: (platform) => {
+                // Instagram and Facebook have no shop, so the affiliate-link
+                // model cannot apply there — leaving it selected would put a
+                // TikTok Shop commission line into an Instagram script.
+                const keepsAffiliate = platformSpec(platform).hasShop;
+                updateCampaign({
+                  platform,
+                  ...(keepsAffiliate ? {} : { collabModel: "discount-code" }),
+                });
+                // A channel from the old platform would generate a message
+                // nobody can send, so move it to the nearest equivalent.
+                setChannel((current) =>
+                  resolveChannelForPlatform(current, platform),
+                );
               },
               selectCollabModel: (collabModel) =>
                 updateCampaign({ collabModel }),
