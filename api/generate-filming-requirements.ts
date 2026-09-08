@@ -1,5 +1,3 @@
-import { checkRequestLicense } from "../src/licenseServer";
-
 type GenerateFilmingRequirementsRequest = {
   productName?: string;
   sellingPoints?: string;
@@ -27,7 +25,6 @@ type GenerateFilmingRequirementsResponse = {
 type ServerlessRequest = {
   method?: string;
   body?: GenerateFilmingRequirementsRequest | string;
-  headers?: Record<string, string | string[] | undefined>;
 };
 
 type ServerlessResponse = {
@@ -201,15 +198,6 @@ export default async function handler(
   if (req.method && req.method !== "POST") {
     res.setHeader?.("Allow", "POST");
     return res.status(405).json({ error: "仅支持 POST 请求。" });
-  }
-
-  // Both AI providers bill per call, so the paywall has to hold here too and
-  // not only in the UI.
-  const licenseFailure = checkRequestLicense(req.headers);
-  if (licenseFailure) {
-    return res
-      .status(licenseFailure.status)
-      .json({ error: licenseFailure.error });
   }
 
   try {

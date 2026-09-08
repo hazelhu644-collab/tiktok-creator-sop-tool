@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { createMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
@@ -15,11 +15,6 @@ vi.mock("openai", () => ({
 }));
 
 import handler, { hasChineseCharacters } from "../api/deepseek-reply";
-import {
-  clearTestLicenseSecret,
-  testLicenseHeaders,
-  useTestLicenseSecret,
-} from "./licenseTestSupport";
 
 function createResponse() {
   const response = {
@@ -41,14 +36,9 @@ function createResponse() {
   return response;
 }
 
-beforeEach(() => {
-  useTestLicenseSecret();
-});
-
 afterEach(() => {
   vi.clearAllMocks();
   delete process.env.DEEPSEEK_API_KEY;
-  clearTestLicenseSecret();
   delete process.env.DEEPSEEK_MODEL;
 });
 
@@ -59,7 +49,6 @@ describe("DeepSeek reply API route", () => {
     await handler(
       {
         method: "POST",
-        headers: testLicenseHeaders(),
         body: { action: "translate_creator_reply", creatorReply: "Yes" },
       },
       res,
@@ -92,7 +81,6 @@ describe("DeepSeek reply API route", () => {
     await handler(
       {
         method: "POST",
-        headers: testLicenseHeaders(),
         body: {
           action: "translate_creator_reply",
           creatorReply: "I can post Friday.",
@@ -154,7 +142,6 @@ describe("DeepSeek reply API route", () => {
     await handler(
       {
         method: "POST",
-        headers: testLicenseHeaders(),
         body: {
           action: "generate_personalized_reply",
           creatorUsername: "creator",
@@ -208,7 +195,6 @@ describe("DeepSeek reply API route", () => {
     await handler(
       {
         method: "POST",
-        headers: testLicenseHeaders(),
         body: { action: "translate_creator_reply", creatorReply: "Yes" },
       },
       res,
