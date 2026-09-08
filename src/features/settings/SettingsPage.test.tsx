@@ -53,11 +53,6 @@ function createProps(
       },
       generatedPrompt: "",
       promptCopyStatus: "",
-      aiDraft: null,
-      aiDraftLoading: false,
-      aiDraftError: "",
-      canApplyAiDraft: true,
-      aiDraftAppliedTo: "",
     },
     uiState: {
       promptHelperOpen: false,
@@ -76,9 +71,6 @@ function createProps(
       updatePromptHelperField: vi.fn(),
       generatePrompt: vi.fn(),
       copyPrompt: vi.fn(),
-      generateDraftWithAi: vi.fn(),
-      applyAiDraft: vi.fn(),
-      dismissAiDraft: vi.fn(),
       clearLocalCreatorData: vi.fn(),
     },
   };
@@ -87,6 +79,24 @@ function createProps(
 }
 
 describe("SettingsPage", () => {
+  it("offers only the prompt path, which costs nothing to run", async () => {
+    // The OpenAI-backed draft button was removed: the deployment has no
+    // OPENAI_API_KEY, so it could only ever fail in front of a paying user.
+    // The prompt builder needs no key at all and is now the whole feature.
+    const props = createProps();
+    props.uiState.promptHelperOpen = true;
+
+    render(<SettingsPage {...props} />);
+
+    expect(
+      screen.getByRole("button", { name: "生成可复制提示词" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /用 AI 直接生成草稿/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/OPENAI_API_KEY/)).not.toBeInTheDocument();
+  });
+
   it("composes campaign settings and keeps the prompt helper collapsed by default", () => {
     render(<SettingsPage {...createProps()} />);
 
@@ -161,88 +171,6 @@ describe("SettingsPage", () => {
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
-  });
-
-  it("forwards AI generation and disables the button while it runs", async () => {
-    const user = userEvent.setup();
-    const props = createProps();
-    props.uiState.promptHelperOpen = true;
-
-    const { rerender } = render(<SettingsPage {...props} />);
-    await user.click(
-      screen.getByRole("button", { name: "用 AI 直接生成草稿" }),
-    );
-    expect(props.actions.generateDraftWithAi).toHaveBeenCalledTimes(1);
-
-    const loading = createProps();
-    loading.uiState.promptHelperOpen = true;
-    loading.data.aiDraftLoading = true;
-    rerender(<SettingsPage {...loading} />);
-
-    expect(screen.getByRole("button", { name: "AI 生成中…" })).toBeDisabled();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "正在调用 AI 生成拍摄要求草稿…",
-    );
-  });
-
-  it("surfaces the endpoint error without interpreting it", () => {
-    const props = createProps();
-    props.uiState.promptHelperOpen = true;
-    props.data.aiDraftError = "AI 生成失败：未配置 OPENAI_API_KEY。";
-
-    render(<SettingsPage {...props} />);
-
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "AI 生成失败：未配置 OPENAI_API_KEY。",
-    );
-    expect(
-      screen.queryByRole("button", { name: "应用到当前产品项目" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("previews a draft and forwards apply and dismiss without auto-applying", async () => {
-    const user = userEvent.setup();
-    const props = createProps();
-    props.uiState.promptHelperOpen = true;
-    props.data.aiDraft = {
-      productName: "蒸汽梳毛器",
-      requirements: ["每位达人 2 条视频", "必须挂 TikTok Shop 产品链接"],
-      priorities: ["展示雾化功能", "展示梳下来的浮毛"],
-    };
-
-    render(<SettingsPage {...props} />);
-
-    expect(screen.getByText("AI 草稿：蒸汽梳毛器")).toBeVisible();
-    expect(screen.getByText("每位达人 2 条视频")).toBeVisible();
-    expect(screen.getByText("展示雾化功能")).toBeVisible();
-
-    await user.click(
-      screen.getByRole("button", { name: "应用到当前产品项目" }),
-    );
-    expect(props.actions.applyAiDraft).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole("button", { name: "放弃这版草稿" }));
-    expect(props.actions.dismissAiDraft).toHaveBeenCalledTimes(1);
-  });
-
-  it("blocks applying when there is no campaign to write into", () => {
-    const props = createProps();
-    props.uiState.promptHelperOpen = true;
-    props.data.canApplyAiDraft = false;
-    props.data.aiDraft = {
-      productName: "未命名产品",
-      requirements: ["每位达人 2 条视频"],
-      priorities: ["展示使用过程"],
-    };
-
-    render(<SettingsPage {...props} />);
-
-    expect(
-      screen.getByRole("button", { name: "应用到当前产品项目" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByText("当前没有可写入的产品项目，请先在上方新增一个产品。"),
-    ).toBeVisible();
   });
 
   it("forwards the danger-zone clear action", async () => {

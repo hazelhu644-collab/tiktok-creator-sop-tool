@@ -3,7 +3,7 @@
 >
 > This document records the original MVP construction brief. It is retained for historical context and does not represent the current product specification, implemented feature set, or configuration.
 >
-> See [`README.md`](../README.md) for the current features, limitations, and optional DeepSeek and OpenAI configuration.
+> See [`README.md`](../README.md) for the current features, limitations, and optional DeepSeek configuration.
 
 # Codex Build Prompt
 

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import issueHandler from "../api/issue-license";
 import verifyHandler from "../api/verify-license";
 import deepSeekHandler from "../api/deepseek-reply";
-import filmingHandler from "../api/generate-filming-requirements";
 import { normalizeLicenseKey, splitLicenseKey } from "./licenseKeyFormat";
 import { issueLicenseKey, verifyLicenseKey } from "../api/license-core";
 import {
@@ -50,7 +49,6 @@ afterEach(() => {
   clearTestLicenseSecret();
   delete process.env.LICENSE_ADMIN_TOKEN;
   delete process.env.DEEPSEEK_API_KEY;
-  delete process.env.OPENAI_API_KEY;
 });
 
 describe("verify-license API route", () => {
@@ -259,28 +257,15 @@ describe("paid endpoints behind the paywall", () => {
     expect(res.body).toEqual({ error: "未激活：请先输入卡密。" });
   });
 
-  it("refuses an unlicensed filming-requirements call", async () => {
-    process.env.OPENAI_API_KEY = "should-never-be-used";
-    const res = createResponse();
-
-    await filmingHandler(
-      { method: "POST", headers: {}, body: { productName: "宠物蒸汽梳" } },
-      res,
-    );
-
-    expect(res.statusCode).toBe(401);
-    expect(res.body).toEqual({ error: "未激活：请先输入卡密。" });
-  });
-
   it("refuses a forged key on a paid endpoint", async () => {
-    process.env.OPENAI_API_KEY = "should-never-be-used";
+    process.env.DEEPSEEK_API_KEY = "should-never-be-used";
     const res = createResponse();
 
-    await filmingHandler(
+    await deepSeekHandler(
       {
         method: "POST",
         headers: { "x-license-key": issueLicenseKey("not-the-real-secret") },
-        body: { productName: "宠物蒸汽梳" },
+        body: { action: "translate_creator_reply", creatorReply: "Yes" },
       },
       res,
     );
@@ -291,19 +276,21 @@ describe("paid endpoints behind the paywall", () => {
 
   it("lets a licensed call through to the provider check", async () => {
     // No API key is set, so getting the provider's own error back is proof
-    // the request cleared the paywall.
+    // the request cleared the paywall rather than being stopped by it.
     const res = createResponse();
 
-    await filmingHandler(
+    await deepSeekHandler(
       {
         method: "POST",
         headers: testLicenseHeaders(),
-        body: { productName: "宠物蒸汽梳" },
+        body: { action: "translate_creator_reply", creatorReply: "Yes" },
       },
       res,
     );
 
     expect(res.statusCode).toBe(500);
-    expect(res.body).toEqual({ error: "AI 生成失败：未配置 OPENAI_API_KEY。" });
+    expect(res.body).toMatchObject({
+      error: expect.stringContaining("DEEPSEEK"),
+    });
   });
 });
