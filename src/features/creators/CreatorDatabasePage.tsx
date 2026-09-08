@@ -13,7 +13,7 @@ export function CreatorDatabasePage({
     <>
       <div className="page-header">
         <div>
-          <p className="eyebrow">TikTok Shop Creator SOP</p>
+          <p className="eyebrow">达人管理</p>
           <h1>达人数据库</h1>
           <p>管理达人信息、合作状态、物流状态、视频进度和跟进记录。</p>
         </div>

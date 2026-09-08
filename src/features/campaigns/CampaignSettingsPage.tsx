@@ -16,7 +16,7 @@ export function CampaignSettingsPage({
     <>
       <div className="page-header">
         <div>
-          <p className="eyebrow">TikTok Shop Creator SOP</p>
+          <p className="eyebrow">产品项目设置</p>
           <h1>设置</h1>
           <p>管理产品项目、拍摄要求、提示词助手和本地数据。</p>
         </div>

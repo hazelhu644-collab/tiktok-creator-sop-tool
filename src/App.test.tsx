@@ -62,7 +62,13 @@ describe("operations workbench navigation and dashboard", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(screen.getByText("Creator SOP")).toBeInTheDocument();
+    // The chrome deliberately names no platform: this tool already covers
+    // TikTok and is meant to grow to Instagram and Facebook, so the brand
+    // above the nav must not read as TikTok-only.
+    expect(screen.getByText("Hazel 达人营销")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/TikTok Shop Creator SOP/),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "今日工作台" }),
     ).toBeInTheDocument();

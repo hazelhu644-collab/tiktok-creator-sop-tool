@@ -152,7 +152,7 @@ export function PendingApprovalPage({
   return (
     <div className="paywall">
       <section className="paywall-card">
-        <p className="eyebrow">TikTok 达人 SOP 工具</p>
+        <p className="eyebrow">Hazel 达人营销</p>
         <h1>账号已创建，等待开通</h1>
         <p className="muted">
           你的账号 <strong>{profile.email}</strong> 已经注册好了，
