@@ -157,6 +157,9 @@ export function demoCampaigns(): Campaign[] {
   return [
     {
       id: DEMO_CAMPAIGN_ID,
+      // The demo is a complete, working TikTok campaign, so it names its
+      // platform like any real one would — nothing here relies on a default.
+      platform: "tiktok",
       productId: DEMO_PRODUCT_ID,
       storeId: DEMO_STORE_ID,
       storeName: DEMO_STORE_NAME,
