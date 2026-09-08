@@ -49,6 +49,9 @@ function requirements(
 ): CreatorFilmingRequirements {
   return {
     ...defaultCreatorFilmingRequirements,
+    // These scenarios are TikTok campaigns, and now they have to say so: an
+    // unset platform no longer quietly means TikTok.
+    platform: "tiktok" as const,
     ...overrides,
   };
 }
@@ -997,6 +1000,9 @@ describe("creator reply follow-up generator", () => {
         lastCreatorResponse: "Thanks, I will get the video done tomorrow.",
       }),
       "TikTok Shop Affiliate Message",
+      // Explicit now: without a platform the brief leaves the link line out
+      // rather than assuming one, which is what this assertion needs.
+      requirements(),
     );
 
     expect(message.english).toContain("tomorrow");

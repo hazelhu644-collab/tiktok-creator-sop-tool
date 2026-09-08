@@ -28,7 +28,8 @@ export type CampaignSettingsTargetView = {
   /** True when the category was inferred rather than chosen by the operator. */
   categoryIsDetected: boolean;
   /** Commercial terms, with defaults already applied for display. */
-  platform: Platform;
+  /** `undefined` until someone picks one — never assumed. */
+  platform: Platform | undefined;
   collabModel: CollabModel;
   discountCode: string;
   audienceDiscount: string;

@@ -5,7 +5,7 @@ import {
 import { demoCampaigns, isDemoMode } from "./demoMode";
 import { detectProductCategory, getProductCategory } from "./productCategories";
 import type { CollaborationTerms, CreatorRow, Campaign, Store } from "./types";
-import { platformOf } from "./platforms";
+import { LEGACY_PLATFORM, campaignPlatform } from "./platforms";
 
 export const CAMPAIGNS_STORAGE_KEY = "tiktok-creator-sop-tool.campaigns.v1";
 export const DEFAULT_STORE_ID = "default-store";
@@ -302,15 +302,52 @@ export function detectCampaignNames(rows: CreatorRow[]): Array<{
   return Array.from(byIdentity.values());
 }
 
+/**
+ * Marks that the one-time platform backfill has run.
+ *
+ * Campaigns saved before the platform field existed were all TikTok — the tool
+ * did nothing else. Writing that down once is recording history, not guessing.
+ * The flag is what separates those from a campaign created afterwards whose
+ * owner simply has not chosen yet, which must stay unset so the app can ask.
+ */
+export const PLATFORM_BACKFILL_KEY =
+  "tiktok-creator-sop-tool.platformBackfill.v1";
+
+function backfillLegacyPlatform(campaigns: Campaign[]): Campaign[] {
+  const store = storage();
+  if (!store || store.getItem(PLATFORM_BACKFILL_KEY)) return campaigns;
+
+  const filled = campaigns.map((campaign) =>
+    campaignPlatform(campaign)
+      ? campaign
+      : { ...campaign, platform: LEGACY_PLATFORM },
+  );
+
+  try {
+    store.setItem(CAMPAIGNS_STORAGE_KEY, JSON.stringify(filled));
+    store.setItem(PLATFORM_BACKFILL_KEY, new Date().toISOString());
+  } catch {
+    // A failed write only means the backfill runs again next load, which is
+    // harmless — it is idempotent.
+  }
+
+  return filled;
+}
+
 export function loadCampaigns(): Campaign[] {
   if (isDemoMode()) return demoCampaigns();
 
   const saved = storage()?.getItem(CAMPAIGNS_STORAGE_KEY);
-  if (!saved) return [];
+  if (!saved) {
+    // Nothing stored means nothing to backfill, and a first-time user should
+    // be asked which platform they are on rather than assumed onto TikTok.
+    storage()?.setItem(PLATFORM_BACKFILL_KEY, new Date().toISOString());
+    return [];
+  }
   try {
     const parsed = JSON.parse(saved) as Campaign[];
     if (!Array.isArray(parsed)) return [];
-    return parsed
+    const normalized = parsed
       .filter((item) => item?.productName)
       .map((item) => {
         const storeName = normalizeStoreName(item.storeName);
@@ -334,6 +371,8 @@ export function loadCampaigns(): Campaign[] {
           productId,
         };
       });
+
+    return backfillLegacyPlatform(normalized);
   } catch {
     storage()?.removeItem(CAMPAIGNS_STORAGE_KEY);
     return [];
@@ -415,7 +454,7 @@ export function campaignToFilmingRequirements(
   const referenceLinks =
     campaign.referenceLinks ?? fallback.referenceLinks ?? [];
   return {
-    platform: platformOf(campaign),
+    platform: campaignPlatform(campaign),
     productName: campaign.productName || fallback.productName,
     requiredScenes,
     sellingPoints: campaign.sellingPoints || fallback.sellingPoints,

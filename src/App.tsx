@@ -84,8 +84,10 @@ import type { RoundSummary } from "./features/rounds/roundReviewTypes";
 import { exitDemoModeUrl, isDemoMode } from "./demoMode";
 import { accountAccessToken } from "./account";
 import {
+  campaignPlatform,
   channelsForPlatform,
-  platformOf,
+  fieldsNamingOtherPlatform,
+  platformLabel,
   platformSpec,
   resolveChannelForPlatform,
 } from "./platforms";
@@ -1249,7 +1251,7 @@ function App() {
    * decides it — the store/product filter above is often "全部产品", and a
    * message is always written for one specific creator.
    */
-  const composerPlatform = platformOf(
+  const composerPlatform = campaignPlatform(
     (selectedTask ? campaignForRow(selectedTask) : undefined) ?? activeCampaign,
   );
 
@@ -4082,7 +4084,7 @@ function App() {
                 targetCampaign.keyContentPoints,
               ),
             categoryIsDetected: !targetCampaign.categoryId,
-            platform: platformOf(targetCampaign),
+            platform: campaignPlatform(targetCampaign),
             collabModel:
               targetCampaign.collabModel ??
               defaultCollaborationTerms.collabModel,
@@ -4193,6 +4195,19 @@ function App() {
                   platform,
                   ...(keepsAffiliate ? {} : { collabModel: "discount-code" }),
                 });
+
+                // Your own wording is never rewritten — but if it still names
+                // the old platform, the brief would tell a creator to do
+                // something their platform cannot do, so say which fields.
+                const stale = targetCampaign
+                  ? fieldsNamingOtherPlatform(targetCampaign, platform)
+                  : [];
+                if (stale.length > 0) {
+                  setToast({
+                    tone: "warning",
+                    text: `已切到 ${platformLabel(platform)}。${stale.join("、")}里还写着别的平台，需要你自己改一下 —— 这些是你写的文案，我不会自动改。`,
+                  });
+                }
                 // A channel from the old platform would generate a message
                 // nobody can send, so move it to the nearest equivalent.
                 setChannel((current) =>

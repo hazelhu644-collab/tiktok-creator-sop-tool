@@ -14,12 +14,11 @@ import {
   type ProductCategoryId,
 } from "./productCategories";
 import {
-  DEFAULT_PLATFORM,
+  campaignPlatform,
   channelStyle,
   isDirectMessage,
   isShortFormChannel,
-  platformOf,
-  platformSpec,
+  linkRequirementFallback,
 } from "./platforms";
 import {
   DEFAULT_CREATOR_TIER,
@@ -51,7 +50,7 @@ import type {
  * does not exist there.
  */
 function linkFallbackEn(requirements: { platform?: Platform }): string {
-  return platformSpec(platformOf(requirements)).productLinkFallbackEn;
+  return linkRequirementFallback(campaignPlatform(requirements));
 }
 
 export const CHANNELS: Channel[] = [
@@ -798,7 +797,7 @@ function toEnglishProductName(
 
 function toEnglishRequirement(
   requirement: string,
-  platform: Platform = DEFAULT_PLATFORM,
+  platform: Platform | undefined,
 ): string {
   const normalized = requirement.trim();
   if (!normalized) return "";
@@ -820,7 +819,7 @@ function toEnglishRequirement(
     (normalized.includes("产品链接") ||
       normalized.toLowerCase().includes("link"))
   )
-    return platformSpec(platform).productLinkFallbackEn;
+    return linkRequirementFallback(platform);
 
   // Common phrasings that are not category-specific. Without these, any
   // campaign that words its requirements slightly differently loses the line.
@@ -837,7 +836,7 @@ function toEnglishRequirement(
     return `keep each video at least ${looseDurationMatch[1]} seconds`;
 
   if (/挂车|小黄车|购物车/.test(normalized))
-    return platformSpec(platform).productLinkFallbackEn;
+    return linkRequirementFallback(platform);
   if (/原创/.test(normalized)) return "post original content";
   if (/出镜/.test(normalized)) return "appear on camera";
   if (/(?:真实)?使用产品|实际使用/.test(normalized))
@@ -956,24 +955,24 @@ function fullFilmingBriefLine(
     englishOnly(filmingRequirements.videoLength) ||
     filmingRequirements.requirements
       .map((item) =>
-        toEnglishRequirement(item, platformOf(filmingRequirements)),
+        toEnglishRequirement(item, campaignPlatform(filmingRequirements)),
       )
       .find((item) => item.includes("seconds")) ||
     toEnglishRequirement(
       filmingRequirements.videoLength,
-      platformOf(filmingRequirements),
+      campaignPlatform(filmingRequirements),
     ) ||
     "";
   const videoCount =
     englishOnly(filmingRequirements.videoCount) ||
     filmingRequirements.requirements
       .map((item) =>
-        toEnglishRequirement(item, platformOf(filmingRequirements)),
+        toEnglishRequirement(item, campaignPlatform(filmingRequirements)),
       )
       .find((item) => item.startsWith("complete ")) ||
     toEnglishRequirement(
       filmingRequirements.videoCount,
-      platformOf(filmingRequirements),
+      campaignPlatform(filmingRequirements),
     ) ||
     "";
   const avoidShots = translateAvoidShots(
@@ -1168,7 +1167,7 @@ export function generateMessage(
     );
   } else if (scenario === "Sample In Transit Reminder") {
     english = sampleInTransitMessage(
-      platformOf(filmingRequirements),
+      campaignPlatform(filmingRequirements),
       channel,
       name,
       product,
@@ -1183,7 +1182,7 @@ export function generateMessage(
     );
   } else if (scenario === "Creator Reply Follow-up") {
     english = creatorReplyMessage(
-      platformOf(filmingRequirements),
+      campaignPlatform(filmingRequirements),
       channel,
       name,
       product,
@@ -1195,7 +1194,7 @@ export function generateMessage(
     );
   } else if (scenario === "Partial Video Completion Follow-up") {
     english = partialCompletionMessage(
-      platformOf(filmingRequirements),
+      campaignPlatform(filmingRequirements),
       channel,
       name,
       remainingVideos,
@@ -1267,7 +1266,7 @@ function renderVariant(
 }
 
 function sampleInTransitMessage(
-  platform: Platform,
+  platform: Platform | undefined,
   channel: Channel,
   name: string,
   product: string,
@@ -1275,7 +1274,7 @@ function sampleInTransitMessage(
 ): string {
   const reminder = filmingRequirementsReminder.trim();
   const compactRequest =
-    `Hi ${name}, the ${product} sample is on the way. While it is in transit, we wanted to share the key filming requirements so you can plan the content in advance. Please review this product-specific brief, prepare the required scenes and selling points, follow the required video length and quantity, and ${platformSpec(platform).productLinkFallbackEn} when posting. No posting is needed before the sample is delivered. Once the sample arrives, please let us know when you expect to start filming after receiving the sample and share your expected posting schedule. Thank you. ${reminder}`
+    `Hi ${name}, the ${product} sample is on the way. While it is in transit, we wanted to share the key filming requirements so you can plan the content in advance. Please review this product-specific brief, prepare the required scenes and selling points, follow the required video length and quantity, and ${linkRequirementFallback(platform)} when posting. No posting is needed before the sample is delivered. Once the sample arrives, please let us know when you expect to start filming after receiving the sample and share your expected posting schedule. Thank you. ${reminder}`
       .replace(/\s+/g, " ")
       .trim();
 
@@ -1285,7 +1284,7 @@ function sampleInTransitMessage(
 
 The sample for the ${product} collaboration has been shipped and is currently on the way. While it is in transit, we wanted to share the key filming requirements so you can plan the content in advance.
 
-Please review this product-specific brief, prepare the required scenes and selling points, follow the required video length and quantity, and ${platformSpec(platform).productLinkFallbackEn} when posting. No posting is needed before the sample is delivered. ${reminder}
+Please review this product-specific brief, prepare the required scenes and selling points, follow the required video length and quantity, and ${linkRequirementFallback(platform)} when posting. No posting is needed before the sample is delivered. ${reminder}
 
 Once the sample arrives, please let us know when you expect to start filming after receiving the sample and share your expected posting schedule.
 
@@ -1333,7 +1332,7 @@ Brand Team`;
 }
 
 function partialCompletionMessage(
-  platform: Platform,
+  platform: Platform | undefined,
   channel: Channel,
   name: string,
   remainingVideos: string,
@@ -1344,7 +1343,7 @@ function partialCompletionMessage(
   )
     ? ` ${filmingRequirementsReminder.slice(filmingRequirementsReminder.indexOf("You can also use these reference videos"))}`
     : "";
-  const core = `Thank you for posting the first video. The content looks good, and we’re preparing to review it for ad testing. We’ve noted it on our side. There is still ${remainingVideos} for this collaboration. Could you please confirm when you expect to post the second video? Could you please confirm when you expect to post the remaining video? Please confirm the expected posting date for the remaining video so we can keep the collaboration timeline clear. Please ${platformSpec(platform).productLinkFallbackEn} when posting. Thank you.`;
+  const core = `Thank you for posting the first video. The content looks good, and we’re preparing to review it for ad testing. We’ve noted it on our side. There is still ${remainingVideos} for this collaboration. Could you please confirm when you expect to post the second video? Could you please confirm when you expect to post the remaining video? Please confirm the expected posting date for the remaining video so we can keep the collaboration timeline clear. Please ${linkRequirementFallback(platform)} when posting. Thank you.`;
 
   if (isShortFormChannel(channel)) {
     return `Hi ${name}, ${core}${partialReferenceLinks}`;
@@ -1668,7 +1667,7 @@ function replyAcknowledgementLine(context: CreatorReplyContext): string {
 function replyIntentLines(
   context: CreatorReplyContext,
   filmingRequirementsReminder: string,
-  platform: Platform,
+  platform: Platform | undefined,
 ): string[] {
   const lines: string[] = [];
 
@@ -1713,7 +1712,7 @@ function replyIntentLines(
 
   if (context.intentSignals.has("product-link")) {
     lines.push(
-      `Please ${platformSpec(platform).productLinkFallbackEn} when you post, and tag the brand account if required.`,
+      `Please ${linkRequirementFallback(platform)} when you post, and tag the brand account if required.`,
     );
   }
 
@@ -1780,7 +1779,7 @@ function extractTimeline(value: string): string {
 function englishInstructionFromChinese(
   value: string,
   kind: "focus" | "goal" | "concession" | "relationship",
-  platform: Platform,
+  platform: Platform | undefined,
 ): string {
   const normalized = normalizeForScenario(value);
   const rawNormalized = value.trim().toLowerCase();
@@ -1797,9 +1796,7 @@ function englishInstructionFromChinese(
   if (/60|时长|秒|太长/.test(normalized))
     parts.push("Explain the 60-second requirement clearly.");
   if (/挂车|产品链接|小黄车|shop/.test(normalized))
-    parts.push(
-      `Remind the creator to ${platformSpec(platform).productLinkFallbackEn}.`,
-    );
+    parts.push(`Remind the creator to ${linkRequirementFallback(platform)}.`);
   if (/tag|品牌账号/.test(normalized))
     parts.push("Remind the creator to tag the brand account.");
   if (/物流|快递|包裹|没收到|未收到/.test(normalized))
@@ -1814,7 +1811,7 @@ function englishInstructionFromChinese(
     parts.push("Confirm whether the collaboration can continue.");
   if (/不接受不挂车/.test(normalized))
     parts.push(
-      `Do not accept posting unless they ${platformSpec(platform).productLinkFallbackEn}.`,
+      `Do not accept posting unless they ${linkRequirementFallback(platform)}.`,
     );
   if (/可以短一点|短一点/.test(normalized))
     parts.push("A slightly shorter video is acceptable.");
@@ -1848,7 +1845,7 @@ function englishInstructionFromChinese(
 function userDirectionText(
   value: string,
   kind: "focus" | "goal" | "concession" | "relationship",
-  platform: Platform,
+  platform: Platform | undefined,
 ): string {
   const translated = englishInstructionFromChinese(value, kind, platform);
   const cleaned = sanitizeEnglishText(value);
@@ -1859,7 +1856,7 @@ function buildCreatorReplyContext(
   task: Task,
   userReplyFocus: string,
   personalization: CreatorReplyPersonalization,
-  platform: Platform,
+  platform: Platform | undefined,
 ): CreatorReplyContext {
   const reply = creatorReplySource(task);
   const focusText = userDirectionText(userReplyFocus, "focus", platform);
@@ -1928,7 +1925,7 @@ function toneClosing(context: CreatorReplyContext): string {
 
 function productLinkReminder(
   context: CreatorReplyContext,
-  platform: Platform,
+  platform: Platform | undefined,
 ): string {
   if (
     context.intent === "package-not-arrived" ||
@@ -1939,8 +1936,8 @@ function productLinkReminder(
     context.focusIntent === "product-link" ||
     context.goalIntent === "product-link";
   return isExplicit
-    ? `Please ${platformSpec(platform).productLinkFallbackEn} when you post.`
-    : `Please ${platformSpec(platform).productLinkFallbackEn} and continue following the filming guidelines we shared.`;
+    ? `Please ${linkRequirementFallback(platform)} when you post.`
+    : `Please ${linkRequirementFallback(platform)} and continue following the filming guidelines we shared.`;
 }
 
 function videoLengthRequirement(context: CreatorReplyContext): string {
@@ -1953,11 +1950,11 @@ function videoLengthRequirement(context: CreatorReplyContext): string {
 
 function filmingBriefLine(
   filmingRequirementsReminder: string,
-  platform: Platform,
+  platform: Platform | undefined,
 ): string {
   return (
     filmingRequirementsReminder ||
-    `Please follow the filming guidelines we shared, show the main product use clearly, tag the brand account if required, and ${platformSpec(platform).productLinkFallbackEn}.`
+    `Please follow the filming guidelines we shared, show the main product use clearly, tag the brand account if required, and ${linkRequirementFallback(platform)}.`
   );
 }
 
@@ -2059,7 +2056,7 @@ function creatorReplyLines(
   filmingRequirementsReminder: string,
   personalization: CreatorReplyPersonalization,
   terms: CollaborationTerms,
-  platform: Platform,
+  platform: Platform | undefined,
 ): string[] {
   const context = buildCreatorReplyContext(
     task,
@@ -2146,7 +2143,7 @@ function creatorReplyLines(
 }
 
 function creatorReplyMessage(
-  platform: Platform,
+  platform: Platform | undefined,
   channel: Channel,
   name: string,
   product: string,

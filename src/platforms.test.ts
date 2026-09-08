@@ -1,39 +1,43 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  DEFAULT_PLATFORM,
+  LEGACY_PLATFORM,
   PLATFORM_SPECS,
   channelStyle,
   channelsForPlatform,
+  fieldsNamingOtherPlatform,
   isDirectMessage,
   isPlatform,
   isShortFormChannel,
   platformLabel,
-  platformOf,
+  campaignPlatform,
   platformSpec,
   resolveChannelForPlatform,
 } from "./platforms";
 import type { Platform } from "./types";
 
-describe("platformOf", () => {
-  it("treats a campaign with no platform as TikTok", () => {
-    // Every campaign saved before platforms existed is a TikTok campaign.
-    // Reading the field directly anywhere would silently change their scripts.
-    expect(platformOf(undefined)).toBe("tiktok");
-    expect(platformOf(null)).toBe("tiktok");
-    expect(platformOf({})).toBe("tiktok");
-    expect(DEFAULT_PLATFORM).toBe("tiktok");
+describe("campaignPlatform", () => {
+  it("says it does not know rather than assuming TikTok", () => {
+    // Assuming is how an Instagram creator ends up being told to attach a
+    // TikTok Shop link. Campaigns saved before the field existed are backfilled
+    // once at load; after that, unset means genuinely unchosen.
+    expect(campaignPlatform(undefined)).toBeUndefined();
+    expect(campaignPlatform(null)).toBeUndefined();
+    expect(campaignPlatform({})).toBeUndefined();
+    expect(LEGACY_PLATFORM).toBe("tiktok");
   });
 
   it("reads a platform that was set", () => {
-    expect(platformOf({ platform: "instagram" })).toBe("instagram");
-    expect(platformOf({ platform: "facebook" })).toBe("facebook");
+    expect(campaignPlatform({ platform: "instagram" })).toBe("instagram");
+    expect(campaignPlatform({ platform: "facebook" })).toBe("facebook");
   });
 
-  it("falls back rather than trusting a stored value it does not know", () => {
+  it("rejects a stored value it does not recognise", () => {
     // localStorage is user-editable and survives across versions.
-    expect(platformOf({ platform: "twitter" as Platform })).toBe("tiktok");
-    expect(platformOf({ platform: "" as Platform })).toBe("tiktok");
+    expect(
+      campaignPlatform({ platform: "twitter" as Platform }),
+    ).toBeUndefined();
+    expect(campaignPlatform({ platform: "" as Platform })).toBeUndefined();
   });
 });
 
@@ -154,5 +158,69 @@ describe("resolveChannelForPlatform", () => {
         }
       }
     }
+  });
+});
+
+describe("fieldsNamingOtherPlatform", () => {
+  const campaign = {
+    requirements: ["每位达人 2 条视频", "必须挂 TikTok Shop 产品链接"],
+    tagRequirement: "必须 tag 品牌账号",
+    keyContentPoints: ["展示雾化功能"],
+    notes: "",
+  };
+
+  it("points at the seller's own wording when it names the wrong platform", () => {
+    // The text is never rewritten — it is theirs — but an Instagram brief that
+    // still says TikTok would send an impossible instruction, so it is named.
+    expect(fieldsNamingOtherPlatform(campaign, "instagram")).toEqual([
+      "拍摄要求",
+    ]);
+  });
+
+  it("stays quiet when the wording matches the platform", () => {
+    expect(fieldsNamingOtherPlatform(campaign, "tiktok")).toEqual([]);
+  });
+
+  it("checks every field a brief is built from", () => {
+    expect(
+      fieldsNamingOtherPlatform(
+        {
+          requirements: ["参考 TikTok 上那条"],
+          tagRequirement: "tag 我们的 TikTok 账号",
+          keyContentPoints: ["和 Facebook 那版一致"],
+          notes: "TikTok 那边的对接人是 Amy",
+          productLinkRequirement: "挂 TikTok Shop 链接",
+        },
+        "instagram",
+      ),
+    ).toEqual(["拍摄要求", "Tag 要求", "挂链接要求", "重点拍摄内容", "备注"]);
+  });
+
+  it("does not flag wording that names the platform it is already on", () => {
+    expect(
+      fieldsNamingOtherPlatform(
+        {
+          requirements: ["必须挂 TikTok Shop 产品链接"],
+          tagRequirement: "",
+          keyContentPoints: [],
+          notes: "",
+        },
+        "tiktok",
+      ),
+    ).toEqual([]);
+  });
+
+  it("flags nothing on an empty campaign", () => {
+    expect(
+      fieldsNamingOtherPlatform(
+        {
+          requirements: [],
+          tagRequirement: "",
+          keyContentPoints: [],
+          notes: "",
+        },
+        "instagram",
+      ),
+    ).toEqual([]);
   });
 });

@@ -14,8 +14,20 @@
  */
 import type { Campaign, Channel, Platform } from "./types";
 
-/** What a campaign is when it does not say. Every pre-platform campaign. */
-export const DEFAULT_PLATFORM: Platform = "tiktok";
+/**
+ * The platform every campaign saved before this field existed was running on.
+ * Used once, by the load-time migration in `campaignData`, to write that fact
+ * down — not as a running default. A campaign created from here on either has
+ * a platform because someone chose one, or has none and says so.
+ */
+export const LEGACY_PLATFORM: Platform = "tiktok";
+
+/**
+ * Channels that do not belong to any platform. What is left when a campaign
+ * has not said where its creators are — enough to keep working, without
+ * pretending to know.
+ */
+const PLATFORM_NEUTRAL_CHANNELS: Channel[] = ["Email", "WhatsApp"];
 
 export type PlatformSpec = {
   id: Platform;
@@ -82,20 +94,44 @@ export function platformSpec(platform: Platform): PlatformSpec {
   );
 }
 
-/** The platform of a campaign, defaulting for everything saved before this. */
-export function platformOf(
+/**
+ * The platform of a campaign, or `undefined` when nobody has chosen one.
+ *
+ * Deliberately not defaulted. Assuming TikTok is how an Instagram creator ends
+ * up being told to attach a TikTok Shop link — the tool would rather say it
+ * does not know and ask.
+ */
+export function campaignPlatform(
   campaign: Pick<Campaign, "platform"> | undefined | null,
-): Platform {
+): Platform | undefined {
   const value = campaign?.platform;
-  return isPlatform(value) ? value : DEFAULT_PLATFORM;
+  return isPlatform(value) ? value : undefined;
 }
 
 export function platformLabel(platform: Platform): string {
   return platformSpec(platform).label;
 }
 
-export function channelsForPlatform(platform: Platform): Channel[] {
-  return platformSpec(platform).channels;
+export function channelsForPlatform(platform: Platform | undefined): Channel[] {
+  return platform ? platformSpec(platform).channels : PLATFORM_NEUTRAL_CHANNELS;
+}
+
+/**
+ * What the brief should say about the product link. Empty when the platform is
+ * unknown: leaving the line out is honest, while inventing one risks telling a
+ * creator to do something their platform cannot do.
+ */
+export function linkRequirementFallback(
+  platform: Platform | undefined,
+): string {
+  return platform ? platformSpec(platform).productLinkFallbackEn : "";
+}
+
+/** Whether a campaign still owes us a platform choice. */
+export function needsPlatformChoice(
+  campaign: Pick<Campaign, "platform"> | undefined | null,
+): boolean {
+  return campaignPlatform(campaign) === undefined;
 }
 
 /**
@@ -105,7 +141,7 @@ export function channelsForPlatform(platform: Platform): Channel[] {
  */
 export function resolveChannelForPlatform(
   channel: Channel,
-  platform: Platform,
+  platform: Platform | undefined,
 ): Channel {
   const allowed = channelsForPlatform(platform);
   if (allowed.includes(channel)) return channel;
@@ -143,4 +179,41 @@ export function isDirectMessage(channel: Channel | string): boolean {
 export function isShortFormChannel(channel: Channel | string): boolean {
   const style = channelStyle(channel);
   return style === "dm" || style === "whatsapp";
+}
+
+/**
+ * Fields where the campaign's own wording still names a different platform.
+ *
+ * Switching platform never rewrites this text — it is the seller's own copy,
+ * and silently editing it would be worse than leaving it. But saying nothing
+ * is worse still: an Instagram campaign whose brief reads "必须挂 TikTok Shop
+ * 产品链接" sends a creator an instruction they cannot follow. So the app
+ * points at the lines and lets the seller decide.
+ */
+export function fieldsNamingOtherPlatform(
+  campaign: Pick<
+    Campaign,
+    "requirements" | "tagRequirement" | "keyContentPoints" | "notes"
+  > & { productLinkRequirement?: string },
+  platform: Platform | undefined,
+): string[] {
+  const others = PLATFORM_SPECS.filter((spec) => spec.id !== platform);
+  if (others.length === PLATFORM_SPECS.length && platform) return [];
+
+  const mentionsOther = (value: string | undefined): boolean =>
+    Boolean(value) &&
+    others.some((spec) => new RegExp(spec.label, "i").test(value as string));
+
+  const flagged: string[] = [];
+  if ((campaign.requirements ?? []).some(mentionsOther))
+    flagged.push("拍摄要求");
+  if (mentionsOther(campaign.tagRequirement)) flagged.push("Tag 要求");
+  if (mentionsOther(campaign.productLinkRequirement))
+    flagged.push("挂链接要求");
+  if ((campaign.keyContentPoints ?? []).some(mentionsOther)) {
+    flagged.push("重点拍摄内容");
+  }
+  if (mentionsOther(campaign.notes)) flagged.push("备注");
+
+  return flagged;
 }

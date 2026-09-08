@@ -279,14 +279,25 @@ export function CampaignSettingsPage({
             </div>
           </div>
           <div className="settings-form campaign-settings">
+            {!target.platform && (
+              <p className="inline-warning" style={{ gridColumn: "1 / -1" }}>
+                这个产品项目还没选达人平台。选之前，话术里不会写「挂产品链接」这类平台专属要求，联系渠道也只显示
+                Email 和 WhatsApp。
+              </p>
+            )}
             <label>
               达人平台
               <select
-                value={target.platform}
+                value={target.platform ?? ""}
                 onChange={(event) =>
                   actions.selectPlatform(event.target.value as Platform)
                 }
               >
+                {!target.platform && (
+                  <option value="" disabled>
+                    请选择达人平台
+                  </option>
+                )}
                 {PLATFORM_SPECS.map((spec) => (
                   <option key={spec.id} value={spec.id}>
                     {spec.label}
@@ -302,7 +313,8 @@ export function CampaignSettingsPage({
                   actions.selectCollabModel(event.target.value as CollabModel)
                 }
               >
-                {platformSpec(target.platform).hasShop && (
+                {(!target.platform ||
+                  platformSpec(target.platform).hasShop) && (
                   <option value="affiliate-link">
                     挂车联盟（TikTok Shop 商品链接）
                   </option>

@@ -43,6 +43,23 @@ function seedCreators(rows: CreatorRow[]) {
   window.localStorage.setItem(CREATOR_ROWS_STORAGE_KEY, JSON.stringify(rows));
 }
 
+/**
+ * Campaigns auto-created from imported creator rows have no platform — the
+ * import cannot know one, and guessing is exactly what this app stopped doing.
+ * A test that needs a platform's channels has to say which platform, the same
+ * way a real user picks one in campaign settings.
+ */
+function seedTikTokCampaignFor(product: string) {
+  window.localStorage.setItem(
+    "tiktok-creator-sop-tool.platformBackfill.v1",
+    new Date().toISOString(),
+  );
+  window.localStorage.setItem(
+    "tiktok-creator-sop-tool.campaigns.v1",
+    JSON.stringify([{ productName: product, platform: "tiktok" }]),
+  );
+}
+
 async function goTo(
   user: ReturnType<typeof userEvent.setup>,
   moduleName: RegExp,
@@ -583,6 +600,7 @@ describe("operations workbench navigation and dashboard", () => {
   it("uses one editable 联系渠道 selector for selected creator workflow and stores it in sent history", async () => {
     vi.setSystemTime(new Date("2026-06-11T10:00:00Z"));
     const user = userEvent.setup();
+    seedTikTokCampaignFor("智能宠物饮水机");
     seedCreators([
       creatorRow({
         id: "channel",
