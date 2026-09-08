@@ -253,8 +253,10 @@ describe("paid endpoints behind the paywall", () => {
       res,
     );
 
+    // Since accounts shipped, a caller with neither credential is told about
+    // both ways in rather than only about keys.
     expect(res.statusCode).toBe(401);
-    expect(res.body).toEqual({ error: "未激活：请先输入卡密。" });
+    expect(res.body).toEqual({ error: "未激活：请先登录，或输入卡密。" });
   });
 
   it("refuses a forged key on a paid endpoint", async () => {

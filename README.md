@@ -12,7 +12,9 @@ Built with ChatGPT + Codex for creator collaboration operations.
 
 ## Features
 
-- One-time license key unlock, with a free `?demo=1` preview
+- One-time purchase, unlocked by an approved account or a license key
+- Manual approval from the Supabase table editor — nobody can self-approve
+- Free `?demo=1` preview that needs neither
 - Creator outreach workflow management
 - Daily creator follow-up task list
 - Sample delivery and video progress tracking
@@ -446,6 +448,7 @@ credentials for those purposes.
 - Email subject-line generation and in-thread follow-up handling
 - FTC disclosure and content-usage clauses in the filming brief
 - One-time license key paywall, with the paid API routes guarded server-side
+- Account sign-up and sign-in, gated on manual approval, beside license keys
 
 ### Planned
 

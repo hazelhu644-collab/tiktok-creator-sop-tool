@@ -356,3 +356,17 @@ tr.row-incomplete > td:first-child {
 .paywall-footnote a { color: #17665d; font-weight: 850; }
 @media (max-width: 720px) { .paywall-card { padding: 22px; } .paywall-columns { grid-template-columns: 1fr; } .paywall-activate input { font-size: .8rem; letter-spacing: .01em; } }
 .paywall-contact { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.05rem; color: #17665d; background: rgba(23,102,93,.08); border-radius: 8px; padding: 2px 7px; user-select: all; }
+
+.access-account { display: grid; gap: 12px; }
+.access-tabs { display: flex; gap: 8px; }
+.access-tabs button { flex: 1; padding: 8px 12px; }
+.access-tabs button.active { background: linear-gradient(135deg, #123c43, #17665d); color: #fff; }
+.access-account form { display: grid; gap: 10px; }
+.access-account label { display: grid; gap: 6px; color: #536071; font-size: .82rem; font-weight: 850; }
+.access-notice { border: 1px solid #b8d9d2; border-radius: 14px; background: rgba(244,251,248,.9); color: #17665d; padding: 10px 12px; font-weight: 800; font-size: .88rem; }
+.access-legacy-key { margin-top: 14px; border-top: 1px solid rgba(220,210,194,.9); padding-top: 12px; }
+.access-legacy-key summary { cursor: pointer; color: #6f7886; font-size: .86rem; font-weight: 850; }
+.access-legacy-key form { display: grid; gap: 10px; margin-top: 10px; }
+.access-legacy-key label { display: grid; gap: 6px; color: #536071; font-size: .82rem; font-weight: 850; }
+.access-pending-steps { display: grid; gap: 8px; border: 1px solid rgba(220, 210, 194, .8); border-radius: 22px; padding: 18px; background: rgba(255,253,250,.86); margin-bottom: 18px; }
+.access-pending-steps p { margin: 0; }

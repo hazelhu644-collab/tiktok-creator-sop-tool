@@ -83,6 +83,7 @@ import { SettingsPage } from "./features/settings/SettingsPage";
 import { RoundReviewPage } from "./features/rounds/RoundReviewPage";
 import type { RoundSummary } from "./features/rounds/roundReviewTypes";
 import { exitDemoModeUrl, isDemoMode } from "./demoMode";
+import { accountAccessToken } from "./account";
 import { activeLicenseKey } from "./license";
 import type { SettingsPromptHelperField } from "./features/settings/settingsTypes";
 import type {
@@ -2444,11 +2445,16 @@ function App() {
     try {
       // No need to seed a local message first: `message` is derived from the
       // selected task, and this function already returned if there is none.
+      // Either credential gets through the server-side guard. Both are sent
+      // because a buyer may hold a license key, an approved account, or (after
+      // redeeming a key into an account) both.
+      const accessToken = await accountAccessToken();
       const response = await fetch("/api/deepseek-reply", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-License-Key": activeLicenseKey(),
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
         body: JSON.stringify(buildDeepSeekPayload(selectedTask, action)),
       });
