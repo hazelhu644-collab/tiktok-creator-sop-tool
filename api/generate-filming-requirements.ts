@@ -1,4 +1,4 @@
-import { checkRequestLicense } from "../src/licenseServer";
+import { checkRequestLicense } from "./license-core";
 
 type GenerateFilmingRequirementsRequest = {
   productName?: string;

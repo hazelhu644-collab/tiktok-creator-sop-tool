@@ -1,18 +1,17 @@
+import {
+  MISSING_LICENSE_ERROR,
+  MISSING_LICENSE_SECRET_ERROR,
+  formatLicenseKey,
+  licenseFailureFor,
+  normalizeLicenseKey,
+  parseRevokedSerials,
+  verifyLicenseKey,
+} from "./license-core";
 /**
  * Checks a license key and, when it is genuine, tells the browser it may
  * unlock. There is no session and nothing is stored: the key's own signature
  * is the proof, so the browser keeps the key and re-presents it later.
  */
-import { formatLicenseKey, normalizeLicenseKey } from "../src/licenseKeyFormat";
-import {
-  parseRevokedSerials,
-  verifyLicenseKey,
-} from "../src/licenseKeySigning";
-import {
-  MISSING_LICENSE_ERROR,
-  MISSING_LICENSE_SECRET_ERROR,
-  licenseFailureFor,
-} from "../src/licenseServer";
 
 type VerifyLicenseRequest = {
   key?: string;

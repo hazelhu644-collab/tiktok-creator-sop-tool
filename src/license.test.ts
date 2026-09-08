@@ -12,7 +12,7 @@ import {
   saveActivation,
   type LicenseActivation,
 } from "./license";
-import { issueLicenseKey } from "./licenseKeySigning";
+import { issueLicenseKey } from "../api/license-core";
 import { TEST_LICENSE_SECRET } from "./licenseTestSupport";
 
 const VALID_KEY = issueLicenseKey(TEST_LICENSE_SECRET);

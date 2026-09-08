@@ -3,7 +3,7 @@
  * serverless functions — every paid endpoint now refuses unlicensed requests,
  * and this is how the tests for those endpoints get past the gate.
  */
-import { issueLicenseKey } from "./licenseKeySigning";
+import { issueLicenseKey } from "../api/license-core";
 
 export const TEST_LICENSE_SECRET = "test-signing-secret";
 

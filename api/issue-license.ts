@@ -12,9 +12,7 @@
  * and the buyer together into your own records.
  */
 import { timingSafeEqual } from "node:crypto";
-
-import { issueLicenseKey } from "../src/licenseKeySigning";
-import { MISSING_LICENSE_SECRET_ERROR } from "../src/licenseServer";
+import { MISSING_LICENSE_SECRET_ERROR, issueLicenseKey } from "./license-core";
 
 type IssueLicenseRequest = {
   count?: number;

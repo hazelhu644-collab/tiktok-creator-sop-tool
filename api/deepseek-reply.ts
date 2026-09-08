@@ -1,7 +1,6 @@
 import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
-
-import { checkRequestLicense } from "../src/licenseServer";
+import { checkRequestLicense } from "./license-core";
 
 const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-pro";
 const DEEPSEEK_BASE_URL = "https://api.deepseek.com";

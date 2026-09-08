@@ -9,7 +9,8 @@
  *
  * This module deliberately contains no crypto, so the paywall UI can import it
  * without pulling `node:crypto` into the browser bundle. Signing and
- * verification live in `licenseKeySigning.ts`, which is server-only.
+ * verification live in `api/license-core.ts`, which is server-only and keeps
+ * its own copy of these helpers — see the note there.
  */
 
 /**

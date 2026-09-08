@@ -5,7 +5,7 @@ import verifyHandler from "../api/verify-license";
 import deepSeekHandler from "../api/deepseek-reply";
 import filmingHandler from "../api/generate-filming-requirements";
 import { normalizeLicenseKey, splitLicenseKey } from "./licenseKeyFormat";
-import { issueLicenseKey, verifyLicenseKey } from "./licenseKeySigning";
+import { issueLicenseKey, verifyLicenseKey } from "../api/license-core";
 import {
   TEST_LICENSE_SECRET,
   clearTestLicenseSecret,

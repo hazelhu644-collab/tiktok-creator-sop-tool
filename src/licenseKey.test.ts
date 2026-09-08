@@ -13,7 +13,7 @@ import {
   parseRevokedSerials,
   signSerial,
   verifyLicenseKey,
-} from "./licenseKeySigning";
+} from "../api/license-core";
 
 const SECRET = "test-signing-secret";
 
