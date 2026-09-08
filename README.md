@@ -12,7 +12,6 @@ Built with ChatGPT + Codex for creator collaboration operations.
 
 ## Features
 
-- One-time license key unlock, with a free `?demo=1` preview
 - Creator outreach workflow management
 - Daily creator follow-up task list
 - Sample delivery and video progress tracking
@@ -61,15 +60,15 @@ The tool helps users:
 
 ---
 
-## Scope
+## MVP Scope
 
-A lightweight deployable web tool.
+The first version is a lightweight deployable web tool.
 
 Users can upload a spreadsheet. The tool reads the creator data, analyzes each creator’s current status, and generates a daily task list.
 
-The tool is sold as a one-time purchase and unlocked with a license key. There is
-still no login, no database, and no TikTok API connection: the key is verified by
-signature on each check, and all creator data stays in the user's own browser.
+The MVP does not require login, database, TikTok API connection, or payment system.
+
+All data can be processed temporarily in the browser or in the current session.
 
 ---
 
@@ -278,143 +277,71 @@ to the category's English wording rather than being dropped from the message.
 
 ---
 
-## Deployment
+## Deployment Goal
 
-A static Vite build plus four serverless routes, deployed to Vercel: two paid AI
-endpoints and the two license endpoints. Nothing else is required to run it —
-there is no database and no session store.
+The project is designed as a lightweight web MVP that can be deployed to Vercel or Netlify.
+
+The code should be clean and easy to extend in future versions.
 
 ---
 
-## Running the Paid Deployment
+## How to Use This Template
 
-This is a commercial product, not a template. The source is proprietary — see
-[LICENSE](LICENSE) — and the sections below are the operating notes for whoever
-runs the deployment.
+This repository can be used as a TikTok Creator SOP Tool template.
 
-Day-to-day selling and support steps live in
-[上线运营手册](docs/上线运营手册.md). This section covers the wiring.
+Please use it in your own GitHub, Vercel, and browser environment. Do not reuse the repository owner’s SaaS, data, API keys, or Vercel project.
 
-### How the paywall works
+### 1. Copy the Template
 
-A license key looks like `SOP-A2BC-D3EF-GH4J-KMN5-PQR6`. The first 8 characters
-are a serial that identifies the purchase; the last 12 are an HMAC of that
-serial under `LICENSE_SIGNING_SECRET`. The signature is the proof of purchase,
-so a key can be issued and verified with **no database** — which is what lets
-the paid version run on the same static + serverless deployment as before.
+- Click **Use this template** on GitHub to create your own repository; or
+- Fork this repository to your own GitHub account.
 
-What that buys, and what it costs:
+### 2. Use Local / Free Mode by Default
 
-- Issuing a key is one HTTP call and stores nothing.
-- A key cannot be un-issued, only revoked, through `LICENSE_REVOKED_SERIALS`.
-- Nothing counts devices. One key pasted into ten browsers unlocks ten
-  browsers; revoking its serial is the answer to a key that leaks.
-- Rotating `LICENSE_SIGNING_SECRET` invalidates **every key ever sold**. Set it
-  once and back it up.
+- API keys are optional. The app's core local features remain available without DeepSeek or OpenAI configuration.
+- Local features include Excel / CSV import and export, browser-based creator data management, daily task analysis, status tracking, and local message templates.
+- Uploaded data and local settings are stored in the current browser's `localStorage`.
+- `localStorage` data does not automatically sync to GitHub, Vercel, or other user accounts.
+- To reset local data, clear browser site data or use the available in-app reset controls.
 
-The browser stores the accepted key in `localStorage` and re-presents it on
-every paid API call. It re-checks the key with the server every 14 days: an
-explicit rejection locks the app, while an unreachable server leaves access
-alone, so a buyer offline does not lose the tool they paid for.
+### 3. Deploy to Your Own Vercel
 
-Because the app is client-side, a determined technical user can bypass the UI
-gate. The server-side guard on `/api/deepseek-reply` and
-`/api/generate-filming-requirements` is what actually protects the part that
-costs money — those endpoints refuse an unlicensed request before calling any
-provider.
+1. Log in to your own Vercel account.
+2. Click **Add New Project** / **Import Project**.
+3. Select the repository you created from this template or fork.
+4. Keep the default build settings and click **Deploy**.
+5. Open the deployed URL provided by Vercel.
+6. Optional: configure environment variables if you want API-based generation.
 
-### Environment variables
+### 4. Optional API Environment Variables
 
-Required in production:
+Both API integrations are optional. Configure only the services you want to use in `.env.local` or your Vercel environment variables:
 
 ```env
-LICENSE_SIGNING_SECRET=long_random_secret   # openssl rand -base64 48
-LICENSE_ADMIN_TOKEN=separate_admin_token    # guards the key-minting endpoint
-```
-
-Optional:
-
-```env
-LICENSE_REVOKED_SERIALS=ABCDEFGH,JKMNPQRS   # serials to stop accepting
-DEEPSEEK_API_KEY=...                        # creator reply translation
+DEEPSEEK_API_KEY=your_api_key_here
 DEEPSEEK_MODEL=deepseek-chat
-OPENAI_API_KEY=...                          # filming-requirement drafts
+OPENAI_API_KEY=your_api_key_here
 OPENAI_MODEL=gpt-4o-mini
 ```
 
-Purchase-page copy is build-time configuration, so these are baked into the
-bundle and are public by design:
+API responsibilities:
 
-```env
-VITE_LICENSE_PRICE_LABEL=¥49
-VITE_LICENSE_CONTACT=your_wechat_id
-VITE_LICENSE_PAY_QR=/pay-qr.png             # file goes in public/
-VITE_LICENSE_BUY_URL=                       # hosted checkout, if any
-```
+- DeepSeek translates creator replies into Chinese and generates personalized creator-facing English replies.
+- OpenAI generates filming-requirement drafts through the filming-requirements API endpoint.
+- Without either API key, local spreadsheet processing, creator management, task analysis, status tracking, and local message generation remain available.
+- Never commit real API keys to the repository.
 
-`VITE_*` values are read at build time, so changing one needs a redeploy.
+The Settings-page helper offers both paths. "生成可复制提示词" builds a prompt you paste into ChatGPT yourself and needs no API key. "用 AI 直接生成草稿" calls `/api/generate-filming-requirements`, which requires `OPENAI_API_KEY` in the deployment environment; the result is shown as a draft and is only written into the selected product's requirements and key content points after you confirm. `vite dev` does not serve `/api`, so the direct path only works on a deployed environment.
 
-Never commit real secrets. Every one of these belongs in the Vercel project's
-environment variables or in a local `.env.local`.
+### 5. Public Demo Safety
 
-### Issuing a key after someone pays
+Add `?demo=1` to the URL to open Safe Demo Mode, for example `https://your-deployment/?demo=1`.
 
-```bash
-curl -X POST https://<deployment>/api/issue-license \
-  -H "x-admin-token: $LICENSE_ADMIN_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"count":1,"note":"wechat 2026-08-26"}'
-```
+In demo mode the app shows a fixed set of obviously-fake creators and one demo campaign, and a banner at the top of the workspace makes the mode visible. Nothing is read from or written to `localStorage` while it is on: `loadCreatorRows`, `loadCampaigns`, and the filming-requirements loader all short-circuit, and the storage accessors in `creatorData.ts` and `campaignData.ts` return `null`, so saves become no-ops. Real creator records are neither shown nor modified, and edits made during a demo live in React state only and disappear on reload.
 
-The response is `{ "keys": ["SOP-…"], … }`. Send the key to the buyer; they
-paste it into the purchase page once. `note` is echoed back untouched and is
-only there to help you paste the key and the buyer together into your own
-records — the server keeps nothing.
+Remove the parameter (or use the banner's "退出演示模式" link) to return to your own data, which is untouched.
 
-`count` is capped at 50 per request.
-
-### Revoking a key
-
-Add the key's serial — the 8 characters right after `SOP-` — to
-`LICENSE_REVOKED_SERIALS` and redeploy. The next check locks that key out, at
-most 14 days later for a browser that is already unlocked, immediately for a
-new activation.
-
-### Local development
-
-`vite dev` does not serve `/api`, so a key cannot be verified locally and the
-paywall is off in development builds (`isLicenseGateActive` in
-[src/license.ts](src/license.ts)). It is on for every production build,
-including `npm run preview` — which will therefore be stuck at the purchase
-page, since `/api` still is not served. Test the gate on a real deployment or a
-preview deployment.
-
-### Public Demo Safety
-
-Add `?demo=1` to the URL to open Safe Demo Mode, for example
-`https://your-deployment/?demo=1`. Demo mode is in front of the paywall on
-purpose: it is the free preview a buyer looks at before deciding, and the
-purchase page links to it.
-
-In demo mode the app shows a fixed set of obviously-fake creators and one demo
-campaign, and a banner at the top of the workspace makes the mode visible.
-Nothing is read from or written to `localStorage` while it is on:
-`loadCreatorRows`, `loadCampaigns`, and the filming-requirements loader all
-short-circuit, and the storage accessors in `creatorData.ts` and
-`campaignData.ts` return `null`, so saves become no-ops. Real creator records
-are neither shown nor modified, and edits made during a demo live in React
-state only and disappear on reload.
-
-License storage is deliberately outside that isolation, so a demo session can
-never clear a paying user's activation.
-
-Remove the parameter (or use the banner's "退出演示模式" link) to return to your
-own data, which is untouched.
-
-Demo mode is the recommended way to give public demonstrations, take
-screenshots, or share a walkthrough link. Outside demo mode, do not import real
-creator data, private collaboration records, production spreadsheets, or real
-credentials for those purposes.
+Demo mode is the recommended way to give public demonstrations, take screenshots, or share a walkthrough link. Outside demo mode, do not import real creator data, private collaboration records, production spreadsheets, or real credentials for those purposes.
 
 ---
 
@@ -451,7 +378,6 @@ credentials for those purposes.
 - TikTok Creator Marketplace source field and dedicated follow-up scripts
 - Email subject-line generation and in-thread follow-up handling
 - FTC disclosure and content-usage clauses in the filming brief
-- One-time license key paywall, with the paid API routes guarded server-side
 
 ### Planned
 
@@ -464,7 +390,4 @@ credentials for those purposes.
 
 ## License
 
-Proprietary. All rights reserved — see [LICENSE](LICENSE).
-
-Versions published before that file changed were released under the MIT License;
-that grant still covers copies already obtained under it.
+MIT License.

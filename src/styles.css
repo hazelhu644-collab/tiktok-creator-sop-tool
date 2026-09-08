@@ -336,22 +336,3 @@ tr.row-incomplete > td:first-child {
   color: #5b6676;
   font-size: 0.82rem;
 }
-
-.paywall { display: grid; place-items: center; min-height: 100vh; padding: 32px 20px; }
-.paywall-card { width: min(920px, 100%); border: 1px solid rgba(218, 207, 190, .62); border-radius: 28px; background: rgba(255,255,255,.88); box-shadow: 0 22px 60px rgba(28, 37, 54, .09); padding: 34px; backdrop-filter: blur(12px); }
-.paywall-card h1 { font-size: clamp(1.7rem, 3vw, 2.5rem); }
-.paywall-features { display: grid; gap: 8px; margin: 20px 0 24px; padding: 0; list-style: none; }
-.paywall-features li { position: relative; padding-left: 26px; color: #475569; }
-.paywall-features li::before { content: "✓"; position: absolute; left: 0; color: #17665d; font-weight: 900; }
-.paywall-columns { display: grid; grid-template-columns: repeat(2, minmax(240px, 1fr)); gap: 18px; align-items: start; }
-.paywall-buy, .paywall-activate { border: 1px solid rgba(220, 210, 194, .8); border-radius: 22px; padding: 18px; background: rgba(255,253,250,.86); }
-.paywall-buy h2, .paywall-activate h2 { font-size: 1rem; color: #9a6b2f; }
-.paywall-qr { display: block; width: min(220px, 100%); border-radius: 16px; margin: 0 0 12px; }
-.paywall-buy-link { display: inline-flex; align-items: center; border-radius: 14px; background: linear-gradient(135deg, #123c43, #17665d); color: #fff; padding: 10px 15px; font-weight: 850; text-decoration: none; }
-.paywall-activate form { display: grid; gap: 10px; }
-.paywall-activate label { display: grid; gap: 6px; color: #536071; font-size: .82rem; font-weight: 850; }
-.paywall-activate input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
-.paywall-activate code { font-size: .82rem; color: #17665d; }
-.paywall-footnote { margin: 18px 0 0; color: #64748b; font-size: .88rem; }
-.paywall-footnote a { color: #17665d; font-weight: 850; }
-@media (max-width: 720px) { .paywall-card { padding: 22px; } .paywall-columns { grid-template-columns: 1fr; } }
