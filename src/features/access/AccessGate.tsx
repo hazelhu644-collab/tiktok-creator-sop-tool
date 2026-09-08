@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
+import {
+  accountStateFor,
+  accountsConfigured,
+  currentSession,
+  loadProfile,
+  type AccountProfile,
+} from "../../account";
 import { isDemoMode } from "../../demoMode";
 import {
   activateLicense,
@@ -14,10 +21,16 @@ import {
   LICENSE_INCLUDED_FEATURES,
   licenseSalesInfo,
 } from "../../licenseSalesInfo";
+import { AccountPanel, PendingApprovalPage } from "./accountViews";
 
 /**
  * The paywall. Everything behind it is the paid app; in front of it is the
- * purchase page and the key box.
+ * purchase page.
+ *
+ * There are two ways through, and they are equal: a license key, or an account
+ * the seller has approved. Keys came first and every one already sold keeps
+ * working — accounts were added beside them, not on top of them, so shipping
+ * this stranded nobody.
  *
  * Two paths deliberately walk straight through:
  *
@@ -27,29 +40,57 @@ import {
  *   could not be verified there. See `isLicenseGateActive`.
  */
 
-type GateStatus = "checking" | "locked" | "unlocked";
+type GateStatus = "checking" | "locked" | "pending" | "unlocked";
 
 const DEMO_URL = "?demo=1";
 
-export function LicenseGate({ children }: { children: ReactNode }) {
+export function AccessGate({ children }: { children: ReactNode }) {
   const [demoMode] = useState(isDemoMode);
   const [status, setStatus] = useState<GateStatus>(() =>
     demoMode || !isLicenseGateActive() ? "unlocked" : "checking",
   );
   const [activation, setActivation] = useState<LicenseActivation | null>(null);
+  const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [notice, setNotice] = useState("");
 
+  // A license key is checked first because it answers from `localStorage`
+  // without a round trip. Only when there is none is the account path worth
+  // the network call.
   useEffect(() => {
     if (status !== "checking") return;
 
     const saved = loadActivation();
-    if (!saved) {
+    if (saved) {
+      setActivation(saved);
+      setStatus("unlocked");
+      return;
+    }
+
+    if (!accountsConfigured()) {
       setStatus("locked");
       return;
     }
 
-    setActivation(saved);
-    setStatus("unlocked");
+    let cancelled = false;
+    void (async () => {
+      const session = await currentSession();
+      const loaded = session ? await loadProfile(session) : null;
+      if (cancelled) return;
+
+      const state = accountStateFor(loaded);
+      setProfile(state.status === "signed-out" ? null : state.profile);
+      setStatus(
+        state.status === "approved"
+          ? "unlocked"
+          : state.status === "pending"
+            ? "pending"
+            : "locked",
+      );
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [status]);
 
   // Re-check a stored key from time to time, so a refunded or leaked key can
@@ -83,18 +124,41 @@ export function LicenseGate({ children }: { children: ReactNode }) {
     setStatus("unlocked");
   }, []);
 
+  const recheck = useCallback(() => {
+    setProfile(null);
+    setStatus("checking");
+  }, []);
+
   if (status === "checking") return null;
   if (status === "unlocked") return <>{children}</>;
 
-  return <LicensePurchasePage notice={notice} onActivated={handleActivated} />;
+  if (status === "pending" && profile) {
+    return (
+      <PendingApprovalPage
+        profile={profile}
+        onRecheck={recheck}
+        onSignedOut={recheck}
+      />
+    );
+  }
+
+  return (
+    <PurchasePage
+      notice={notice}
+      onActivated={handleActivated}
+      onSignedIn={recheck}
+    />
+  );
 }
 
-function LicensePurchasePage({
+function PurchasePage({
   notice,
   onActivated,
+  onSignedIn,
 }: {
   notice: string;
   onActivated: (activation: LicenseActivation) => void;
+  onSignedIn: () => void;
 }) {
   const sales = licenseSalesInfo();
   const [keyInput, setKeyInput] = useState("");
@@ -126,7 +190,7 @@ function LicensePurchasePage({
         <p className="eyebrow">TikTok 达人 SOP 工具</p>
         <h1>{sales.priceLabel} 一次付清，永久使用</h1>
         <p className="muted">
-          没有月费，没有续费。付款后你会收到一串卡密，在下面输入一次就永久解锁这台浏览器。
+          没有月费，没有续费。注册账号，付款后我给你开通，之后永久可用。
         </p>
 
         <ul className="paywall-features">
@@ -137,7 +201,7 @@ function LicensePurchasePage({
 
         <div className="paywall-columns">
           <div className="paywall-buy">
-            <h2>1. 加微信拿卡密</h2>
+            <h2>1. 加微信付款</h2>
             {sales.payQrUrl && (
               <img
                 className="paywall-qr"
@@ -166,7 +230,7 @@ function LicensePurchasePage({
                 </p>
                 <p className="muted">
                   我会把收款方式发给你，转账 {sales.priceLabel}{" "}
-                  后我把卡密发回来。买之前想问什么，也可以先在微信里聊。
+                  后给你开通。买之前想问什么，也可以先在微信里聊。
                 </p>
               </>
             ) : (
@@ -177,37 +241,46 @@ function LicensePurchasePage({
           </div>
 
           <div className="paywall-activate">
-            <h2>2. 输入卡密</h2>
-            <form onSubmit={submit}>
-              <label>
-                卡密
-                <input
-                  value={keyInput}
-                  onChange={(event) => setKeyInput(event.target.value)}
-                  placeholder="SOP-XXXX-XXXX-XXXX-XXXX-XXXX"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-describedby="paywall-key-hint"
-                />
-              </label>
-              <p id="paywall-key-hint" className="muted">
-                大小写和中间的横线都不影响，整段粘贴进来就行。
-                {normalized.length > 0 && (
-                  <>
-                    {" "}
-                    已识别：<code>{formatLicenseKey(normalized)}</code>
-                  </>
-                )}
-              </p>
-              <button type="submit" disabled={submitting}>
-                {submitting ? "校验中…" : "激活"}
-              </button>
-            </form>
-            {(error || notice) && (
-              <p className="error" role="alert">
-                {error || notice}
-              </p>
+            <h2>2. 注册账号</h2>
+            {accountsConfigured() ? (
+              <AccountPanel onSignedIn={onSignedIn} />
+            ) : (
+              <p className="muted">本部署未启用账号功能，请使用卡密。</p>
             )}
+
+            <details className="access-legacy-key" open={!accountsConfigured()}>
+              <summary>已经买过卡密？点这里输入</summary>
+              <form onSubmit={submit}>
+                <label>
+                  卡密
+                  <input
+                    value={keyInput}
+                    onChange={(event) => setKeyInput(event.target.value)}
+                    placeholder="SOP-XXXX-XXXX-XXXX-XXXX-XXXX"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-describedby="paywall-key-hint"
+                  />
+                </label>
+                <p id="paywall-key-hint" className="muted">
+                  大小写和中间的横线都不影响，整段粘贴进来就行。
+                  {normalized.length > 0 && (
+                    <>
+                      {" "}
+                      已识别：<code>{formatLicenseKey(normalized)}</code>
+                    </>
+                  )}
+                </p>
+                <button type="submit" disabled={submitting}>
+                  {submitting ? "校验中…" : "激活"}
+                </button>
+              </form>
+              {(error || notice) && (
+                <p className="error" role="alert">
+                  {error || notice}
+                </p>
+              )}
+            </details>
           </div>
         </div>
 
@@ -217,8 +290,10 @@ function LicensePurchasePage({
           —— 演示模式完全免费，用的是一套假达人数据，不会读写你的真实数据。
         </p>
         <p className="paywall-footnote muted">
-          卡密解锁的是这台浏览器。换电脑或清空浏览器数据后，再输入同一串卡密即可。
-          你的达人数据一直存在自己的浏览器里，我们的服务器不保存。
+          账号在哪台电脑都能登录。但请注意：
+          <strong>你的达人数据存在各自的浏览器里，不会跟着账号同步</strong>
+          —— 换电脑请用工具里的导出 /
+          导入功能带过去。我们的服务器不保存你的达人数据。
         </p>
       </section>
     </div>

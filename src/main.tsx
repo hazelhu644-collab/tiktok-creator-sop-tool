@@ -1,12 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import { LicenseGate } from "./features/license/LicenseGate";
+import { AccessGate } from "./features/access/AccessGate";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <LicenseGate>
+    <AccessGate>
       <App />
-    </LicenseGate>
+    </AccessGate>
   </React.StrictMode>,
 );

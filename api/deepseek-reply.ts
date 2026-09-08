@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
-import { checkRequestLicense } from "./license-core.js";
+import { checkPaidRequest } from "./account-core.js";
 
 const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-pro";
 const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
@@ -293,13 +293,14 @@ export default async function handler(
     return res.status(405).json({ error: "仅支持 POST 请求。" });
   }
 
-  // Both AI providers bill per call, so the paywall has to hold here too and
-  // not only in the UI.
-  const licenseFailure = checkRequestLicense(req.headers);
-  if (licenseFailure) {
+  // DeepSeek bills per call, so the paywall has to hold here too and not only
+  // in the UI. Either credential opens it: a license key, or an approved
+  // account.
+  const paywallFailure = await checkPaidRequest(req.headers);
+  if (paywallFailure) {
     return res
-      .status(licenseFailure.status)
-      .json({ error: licenseFailure.error });
+      .status(paywallFailure.status)
+      .json({ error: paywallFailure.error });
   }
 
   try {
