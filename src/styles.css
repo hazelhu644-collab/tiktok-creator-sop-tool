@@ -131,7 +131,12 @@ button.danger:hover:not(:disabled) { background: #fee4e2; border-color: var(--ur
 .campaign-context span { color: var(--ink-muted); }
 .campaign-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .campaign-card { display: grid; justify-items: start; justify-content: stretch; gap: 10px; text-align: left; align-items: start; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 14px; box-shadow: none; font-weight: 400; }
-.campaign-card:hover { border-color: var(--border-strong); background: var(--sunken); }
+/* These cards are <button>s, so the primary-button rule above applies to them
+   too. Its selector carries :not(:disabled), which outweighs a bare .class:hover
+   — so a card's own hover rule loses the background while keeping its dark
+   colour, and the label vanishes into a dark panel. Matching :not(:disabled)
+   here wins the tie. Any future card built on a <button> needs the same. */
+.campaign-card:hover:not(:disabled) { border-color: var(--border-strong); background: var(--sunken); }
 .campaign-card strong { font-size: .95rem; font-weight: 600; }
 .campaign-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; color: var(--ink-muted); font-size: .8rem; }
 .campaign-metrics b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -147,7 +152,7 @@ button.danger:hover:not(:disabled) { background: #fee4e2; border-color: var(--ur
 .metric-card { display: grid; justify-items: start; justify-content: stretch; align-content: start; gap: 2px; min-height: 0; text-align: left; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--ink); padding: 11px 14px; box-shadow: none; font-weight: 400; }
 .metric-card:nth-child(4n) { border-right: 0; }
 .metric-card:nth-last-child(-n + 4) { border-bottom: 0; }
-.metric-card:hover { background: var(--sunken); }
+.metric-card:hover:not(:disabled) { background: var(--sunken); border-color: var(--border); }
 .metric-card span { color: var(--ink-muted); font-weight: 500; font-size: .78rem; order: 1; }
 .metric-card strong { font-size: 1.35rem; font-weight: 620; letter-spacing: -.02em; order: 2; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .metric-card small { display: none; }
@@ -155,7 +160,7 @@ button.danger:hover:not(:disabled) { background: #fee4e2; border-color: var(--ur
 /* --------------------------------------------------------------- the queue */
 .todo-list, .queue-list { display: grid; gap: 6px; }
 .todo-card, .queue-item { display: block; text-align: left; border: 1px solid var(--border); border-left: 2px solid var(--border-strong); border-radius: var(--r-md); padding: 10px 12px; background: var(--surface); color: var(--ink); text-align: left; box-shadow: none; font-weight: 400; }
-.todo-card:hover, .queue-item:hover { background: var(--sunken); border-color: var(--border-strong); }
+.todo-card:hover:not(:disabled), .queue-item:hover:not(:disabled) { background: var(--sunken); border-color: var(--border-strong); }
 .todo-card > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .todo-card p { color: var(--ink-muted); margin-bottom: 6px; font-size: .85rem; }
 .empty-state { display: grid; gap: 5px; padding: 28px; text-align: center; color: var(--ink-muted); border: 1px dashed var(--border-strong); border-radius: var(--r-md); background: var(--sunken); }
@@ -291,7 +296,7 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
 .translation-text { margin: 8px 0 0; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .translation-card.expanded .translation-text { display: block; overflow: visible; }
 .link-button { border: 0; background: transparent; color: var(--accent); padding: 0; box-shadow: none; font-weight: 600; }
-.link-button:hover { transform: none; box-shadow: none; text-decoration: underline; }
+.link-button:hover:not(:disabled) { transform: none; box-shadow: none; text-decoration: underline; background: transparent; border-color: transparent; }
 .compact-actions { margin-top: 8px; }
 .compact-empty { margin: 0; padding: 14px; }
 @media (max-width: 1100px) { .reply-two-column, .reply-inline-fields { grid-template-columns: 1fr; } }
