@@ -45,5 +45,8 @@ jobs:
       - name: Check types
         run: npx tsc --noEmit --pretty false
 
+      - name: Check colour contrast
+        run: npm run check:contrast
+
       - name: Build
         run: npm run build
