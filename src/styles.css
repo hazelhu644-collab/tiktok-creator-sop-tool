@@ -24,11 +24,22 @@
   --ink-subtle: #938e86;
 
   /* One accent. Used for the primary action and the active nav item — and
-     almost nowhere else, which is what makes it read as emphasis. */
-  --accent: #0f5f54;
-  --accent-hover: #0b4a41;
-  --accent-soft: #edf5f3;
-  --accent-line: #cfe3de;
+     almost nowhere else, which is what makes it read as emphasis.
+
+     Hazel is a colour before it is a name, so the accent is a deep one rather
+     than the teal it used to be. The shade is darker than the brand mark's
+     warm tone because this value carries white button text and sits as body
+     text on --accent-soft; both need 4.5:1, and the mark's lighter hazel
+     manages only 3.1:1. It also stops the accent competing with --ok, which
+     is green: emphasis and success now read as different things. */
+  --accent: #7a4e24;
+  --accent-hover: #5f3c1b;
+  --accent-soft: #fbf4ec;
+  --accent-line: #e8d5bd;
+
+  /* The brand mark's warm ring. Decorative only — never text, at any size.
+     Kept in step with public/favicon.svg, which cannot read these tokens. */
+  --mark-warm: #c1844f;
 
   /* Status colours mean something. They are never decoration. */
   --urgent: #b42318;      --urgent-soft: #fef3f2;   --urgent-line: #fecdca;
@@ -68,7 +79,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--surface); padding: 18px 12px; border-right: 1px solid var(--border); }
 
 .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 20px; }
-.brand > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-md); background: var(--accent); color: #fff; font-weight: 700; font-size: .82rem; letter-spacing: .02em; }
+.brand-mark { flex: none; width: 32px; height: 32px; }
 .brand strong, .brand small { display: block; }
 .brand strong { font-size: .94rem; font-weight: 650; letter-spacing: -.01em; }
 .brand small { color: var(--ink-subtle); margin-top: 1px; font-size: .76rem; }
