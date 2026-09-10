@@ -51,6 +51,14 @@ export default tseslint.config(
     },
   },
   {
+    // Repo tooling runs on Node, not in the browser, so it needs those globals
+    // declared — otherwise every console.log reads as an undefined variable.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: { console: "readonly", process: "readonly" },
+    },
+  },
+  {
     files: ["**/*.test.{ts,tsx}"],
     rules: {
       // Test doubles legitimately take loosely-typed arguments.

@@ -4319,7 +4319,44 @@ function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <span>H</span>
+          {/* Two linked rings: the dark one crosses over the warm one at the
+              lower intersection and under it at the upper, with a hairline of
+              the sidebar behind left as clearance. Same geometry as
+              public/favicon.svg, minus that file's panel — here the mark sits
+              on the sidebar itself. */}
+          <svg
+            className="brand-mark"
+            viewBox="0 0 100 100"
+            role="img"
+            aria-label="Hazel 达人营销"
+          >
+            <g fill="none">
+              <circle
+                cx="39.07"
+                cy="58.23"
+                r="22.67"
+                stroke="var(--ink)"
+                strokeWidth="10.8"
+              />
+              <circle
+                cx="69.3"
+                cy="33.4"
+                r="15.65"
+                stroke="var(--mark-warm)"
+                strokeWidth="8.1"
+              />
+              <path
+                d="M 48.15 37.46 A 22.67 22.67 0 0 1 61.21 53.36"
+                stroke="var(--surface)"
+                strokeWidth="15.8"
+              />
+              <path
+                d="M 48.15 37.46 A 22.67 22.67 0 0 1 61.21 53.36"
+                stroke="var(--ink)"
+                strokeWidth="10.8"
+              />
+            </g>
+          </svg>
           <div>
             <strong>Hazel 达人营销</strong>
             <small>多平台达人运营</small>
