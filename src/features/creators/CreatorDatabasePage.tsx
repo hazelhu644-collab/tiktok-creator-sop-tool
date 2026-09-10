@@ -361,7 +361,7 @@ export function CreatorDatabasePage({
                       )}
                     </td>
                     <td>
-                      <input
+                      <select
                         aria-label="产品名称"
                         value={entry.row.product}
                         onChange={(event) =>
@@ -371,7 +371,23 @@ export function CreatorDatabasePage({
                             event.target.value,
                           )
                         }
-                      />
+                      >
+                        {/* Keeps an imported row whose product matches no
+                            campaign visible and selectable instead of
+                            silently snapping it to another product. */}
+                        {!entry.productOptions.includes(entry.row.product) && (
+                          <option value={entry.row.product}>
+                            {entry.row.product
+                              ? `${entry.row.product}（未匹配产品项目）`
+                              : "（未填产品）"}
+                          </option>
+                        )}
+                        {entry.productOptions.map((product) => (
+                          <option key={product} value={product}>
+                            {product}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td>
                       <input

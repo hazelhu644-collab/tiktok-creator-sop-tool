@@ -13,6 +13,13 @@ export type CreatorDatabaseRowView = {
   /** Archived at the end of a round without delivering — shown in red. */
   roundIncomplete: boolean;
   canRestore: boolean;
+  /**
+   * Products this creator can be moved to: the campaigns configured for the
+   * row's own store. The cell is a picker rather than a text box because a
+   * typed name that matches no campaign used to create a phantom product with
+   * no filming requirements behind it.
+   */
+  productOptions: string[];
   duplicate: {
     possibleDuplicate: boolean;
     multiSample: boolean;

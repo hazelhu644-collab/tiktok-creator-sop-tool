@@ -242,11 +242,16 @@ export function CampaignSettingsPage({
               />
             </label>
             <label>
-              挂车 / TikTok Shop 产品链接要求
+              产品链接要求
               <textarea
                 value={target.productLinkRequirementText}
                 onChange={(event) =>
                   actions.updateProductLinkRequirement(event.target.value)
+                }
+                placeholder={
+                  target.platform
+                    ? platformSpec(target.platform).productLinkFallbackZh
+                    : "先选达人平台，这里会显示该平台的默认写法"
                 }
                 rows={3}
               />

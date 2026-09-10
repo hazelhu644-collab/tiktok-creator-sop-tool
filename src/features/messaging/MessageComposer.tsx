@@ -23,6 +23,7 @@ export function MessageComposer({
   const {
     historicalReadOnly,
     loadingAction,
+    deepSeekUnavailableReason,
     translationExpanded,
     translationEditing,
     advancedReplyOpen,
@@ -81,7 +82,9 @@ export function MessageComposer({
               type="button"
               className="secondary"
               onClick={actions.generateDeepSeekReply}
-              disabled={loadingAction !== null}
+              disabled={
+                loadingAction !== null || deepSeekUnavailableReason !== ""
+              }
             >
               根据上方重点生成英文回复
             </button>
@@ -91,11 +94,16 @@ export function MessageComposer({
               type="button"
               className="secondary"
               onClick={actions.translateCreatorReply}
-              disabled={loadingAction !== null}
+              disabled={
+                loadingAction !== null || deepSeekUnavailableReason !== ""
+              }
             >
               DeepSeek 翻译达人回复
             </button>
           </div>
+          {deepSeekUnavailableReason && (
+            <p className="muted compact-helper">{deepSeekUnavailableReason}</p>
+          )}
           <div
             className={`translation-card ${translationExpanded ? "expanded" : ""}`}
             data-testid="translation-card"
@@ -177,7 +185,9 @@ export function MessageComposer({
               type="button"
               className="secondary"
               onClick={actions.generateDeepSeekReply}
-              disabled={loadingAction !== null}
+              disabled={
+                loadingAction !== null || deepSeekUnavailableReason !== ""
+              }
             >
               根据上方重点生成英文回复
             </button>

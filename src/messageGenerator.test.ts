@@ -833,9 +833,10 @@ describe("creator reply follow-up generator", () => {
     expect(message.english).toContain("60-second direction");
     expect(message.english).toContain("ad testing");
     expect(message.english).not.toMatch(chineseCharacterPattern);
-    expect(message.chineseExplanation).toContain(
-      "这个话术用于达人已经回复后继续推进沟通",
-    );
+    expect(message.chineseExplanation).toContain("达人已回复后的继续推进");
+    // The explanation is for the seller, not a place to restate the build's
+    // own acceptance criteria.
+    expect(message.chineseExplanation).not.toContain("不调用外部 AI API");
   });
 
   it("uses optional reply focus while keeping the generated English message free of Chinese characters", () => {
