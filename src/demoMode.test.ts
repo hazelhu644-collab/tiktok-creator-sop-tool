@@ -85,7 +85,7 @@ describe("demo seed data", () => {
     expect(priorities.has("Highest")).toBe(true);
     expect(priorities.has("High")).toBe(true);
     expect(priorities.has("Medium")).toBe(true);
-    expect(tasks).toHaveLength(6);
+    expect(tasks).toHaveLength(7);
   });
 
   it("marks every seeded creator as demo data", () => {
@@ -134,7 +134,7 @@ describe("demo mode storage isolation", () => {
 
     enterDemoMode();
     saveCreatorRows([]);
-    expect(loadCreatorRows()).toHaveLength(6);
+    expect(loadCreatorRows()).toHaveLength(7);
 
     window.history.replaceState({}, "", "/");
     const restored = loadCreatorRows();

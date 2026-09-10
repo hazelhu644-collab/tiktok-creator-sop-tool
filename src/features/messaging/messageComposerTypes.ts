@@ -20,6 +20,13 @@ export type MessageComposerData = {
   hasNextTask: boolean;
 };
 
+export type VideoProgressDraft = {
+  progress: string;
+  firstDate: string;
+  latestDate: string;
+  note: string;
+};
+
 export type MessageComposerUiState = {
   historicalReadOnly: boolean;
   loadingAction: MessageComposerLoadingAction;
@@ -39,6 +46,13 @@ export type MessageComposerUiState = {
   replyConcession: string;
   creatorTier: CreatorTier;
   showNextCreatorPrompt: boolean;
+  /**
+   * The manual video-progress edit, or null when it is closed. This used to be
+   * four `window.prompt` dialogs in a row — no way to see the fields together,
+   * no validation on the dates, and cancelling on the fourth threw away the
+   * first three answers.
+   */
+  videoProgressDraft: VideoProgressDraft | null;
   messageOutputRef: RefObject<HTMLDivElement | null>;
 };
 
@@ -70,6 +84,12 @@ export type MessageComposerActions = {
   markCreatorNoReply: () => void;
   markVideoProgress: () => void;
   updateVideoProgressManually: () => void;
+  updateVideoProgressDraft: (
+    field: keyof VideoProgressDraft,
+    value: string,
+  ) => void;
+  submitVideoProgressDraft: () => void;
+  cancelVideoProgressDraft: () => void;
   markCreatorOutcome: (outcome: "Completed" | "Failed") => void;
   markCreatorSkippedToday: () => void;
   processNextCreator: () => void;

@@ -1581,14 +1581,18 @@ describe("templates, follow-up, samples, review, and ads modules", () => {
         nextFollowUpDate: "2026-06-20",
       }),
     ]);
-    vi.spyOn(window, "prompt")
-      .mockReturnValueOnce("1/1")
-      .mockReturnValueOnce("2026-06-11")
-      .mockReturnValueOnce("2026-06-11")
-      .mockReturnValueOnce("Campaign complete");
-
     render(<App />);
+    // The four prompts are one inline form now.
     await user.click(screen.getByRole("button", { name: "手动更新视频进度" }));
+    await user.clear(screen.getByLabelText("视频进度"));
+    await user.type(screen.getByLabelText("视频进度"), "1/1");
+    await user.type(screen.getByLabelText("首条视频发布日期"), "2026-06-11");
+    await user.type(screen.getByLabelText("最近视频发布日期"), "2026-06-11");
+    await user.type(
+      screen.getByLabelText("备注（可留空）"),
+      "Campaign complete",
+    );
+    await user.click(screen.getByRole("button", { name: "保存视频进度" }));
 
     await waitFor(() => {
       const saved = JSON.parse(
@@ -2500,10 +2504,18 @@ describe("templates, follow-up, samples, review, and ads modules", () => {
     expect(screen.getByDisplayValue("审核通过")).toBeInTheDocument();
 
     await goTo(user, /投流素材库/);
-    expect(screen.getByText("爪部清洁")).toBeInTheDocument();
-    expect(screen.getByText("高 CTR 潜力")).toBeInTheDocument();
     expect(screen.getByText("https://tiktok.com/video/1")).toBeInTheDocument();
     expect(screen.getAllByText("Before After").length).toBeGreaterThan(0);
+    // Hook tags come from the material on screen, not a hard-coded pet list,
+    // and they are buttons that actually filter.
+    expect(
+      screen.queryByRole("button", { name: "爪部清洁" }),
+    ).not.toBeInTheDocument();
+    const hookTag = screen.getByRole("button", { name: "Before After" });
+    await user.click(hookTag);
+    expect(screen.getByText("https://tiktok.com/video/1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "全部 Hook" }));
+    expect(screen.getByText("https://tiktok.com/video/1")).toBeInTheDocument();
   });
 });
 
@@ -3781,5 +3793,205 @@ describe("regressions found in the deep pass over the deployed build", () => {
       (screen.getAllByLabelText("产品名称")[0] as HTMLSelectElement).options,
     ).map((option) => option.value);
     expect(options).toEqual(["Comb A"]);
+  });
+});
+
+describe("P2 details from the deep pass", () => {
+  it("offers the DeepSeek reply button once, in the column that has the 重点 field", () => {
+    seedTikTokCampaignFor("智能宠物饮水机");
+    seedCreators([
+      creatorRow({
+        id: "one",
+        username: "one_creator",
+        currentStatus: "Replied",
+        trackingStatus: "Replied",
+        lastCreatorResponse: "Sure.",
+      }),
+    ]);
+
+    render(<App />);
+
+    // There were two, wired to the same handler; the one in the 达人回复 column
+    // pointed at a field that lives in the other column.
+    expect(
+      screen.getAllByRole("button", { name: "根据上方重点生成英文回复" }),
+    ).toHaveLength(1);
+  });
+
+  it("states the processing outcome once, not three times over", async () => {
+    const user = userEvent.setup();
+    seedTikTokCampaignFor("智能宠物饮水机");
+    seedCreators([
+      creatorRow({
+        id: "one",
+        username: "one_creator",
+        currentStatus: "Delivered",
+        sampleShippingStatus: "Delivered",
+        sampleDeliveredDate: "2026-06-01",
+      }),
+    ]);
+
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "标记为已发送" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText("已记录处理结果。").length,
+      ).toBeLessThanOrEqual(1),
+    );
+  });
+
+  it("puts you at the top of the page you switch to", async () => {
+    const user = userEvent.setup();
+    seedCreators([creatorRow({ id: "one", username: "one_creator" })]);
+
+    render(<App />);
+    const scroller = document.scrollingElement ?? document.documentElement;
+    scroller.scrollTop = 900;
+
+    await goTo(user, /设置/);
+
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it("marks the open page for assistive tech, not just with a colour", async () => {
+    const user = userEvent.setup();
+    seedCreators([creatorRow({ id: "one", username: "one_creator" })]);
+
+    render(<App />);
+    await goTo(user, /样品追踪/);
+
+    const nav = screen.getByRole("navigation", { name: "主导航" });
+    const current = within(nav)
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("aria-current") === "page");
+    expect(current).toHaveLength(1);
+    expect(current[0].textContent).toContain("样品追踪");
+  });
+
+  it("reads a future delivery date as an arrival, not a negative age", async () => {
+    const user = userEvent.setup();
+    const inTwoDays = new Date(Date.now() + 2 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    seedCreators([
+      creatorRow({
+        id: "transit",
+        username: "transit_creator",
+        currentStatus: "Sample Shipped",
+        sampleShippingStatus: "Sample Shipped",
+        sampleDeliveredDate: inTwoDays,
+      }),
+    ]);
+
+    render(<App />);
+    await goTo(user, /样品追踪/);
+
+    expect(screen.getByText("预计 2 天后到")).toBeInTheDocument();
+    expect(screen.queryByText("-2")).not.toBeInTheDocument();
+  });
+
+  it("edits video progress in one form instead of four prompts in a row", async () => {
+    const user = userEvent.setup();
+    const prompt = vi.spyOn(window, "prompt");
+    seedTikTokCampaignFor("智能宠物饮水机");
+    seedCreators([
+      creatorRow({
+        id: "one",
+        username: "one_creator",
+        currentStatus: "Delivered",
+        sampleShippingStatus: "Delivered",
+        sampleDeliveredDate: "2026-06-01",
+        videoProgress: "0/2",
+      }),
+    ]);
+
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "手动更新视频进度" }));
+
+    expect(prompt).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("视频进度")).toBeInTheDocument();
+
+    // Cancelling keeps the row untouched, where the old chain could lose three
+    // answers on the fourth dialog.
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(screen.queryByLabelText("视频进度")).not.toBeInTheDocument();
+  });
+
+  it("keeps a creator's contact channel to what the campaign platform allows", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      CAMPAIGNS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "ig-serum",
+          storeName: "默认店铺",
+          productName: "Glow Serum",
+          platform: "instagram",
+          sellingPoints: "",
+          requirements: [],
+          keyContentPoints: [],
+          avoidShots: "",
+          videoCount: "2",
+          videoLength: "",
+          tagRequirement: "",
+          productLink: "",
+          referenceLinks: [],
+          defaultMessageSetting: "",
+          notes: "",
+        },
+      ]),
+    );
+    seedCreators([
+      creatorRow({
+        id: "ig",
+        username: "ig_creator",
+        product: "Glow Serum",
+        contactMethod: "TikTok DM",
+      }),
+    ]);
+
+    render(<App />);
+    await goTo(user, /达人数据库/);
+
+    const channel = screen.getAllByLabelText(
+      "联系渠道",
+    )[0] as HTMLSelectElement;
+    expect(channel.tagName).toBe("SELECT");
+    const options = Array.from(channel.options).map((option) => option.value);
+    // The stale TikTok value stays selectable rather than being reassigned
+    // behind the operator's back, but it is labelled for what it is.
+    expect(options).toContain("Instagram DM");
+    expect(
+      Array.from(channel.options).find((o) => o.value === "TikTok DM")
+        ?.textContent,
+    ).toContain("该平台不支持");
+  });
+
+  it("gives the free demo a way to buy, not only a way out", () => {
+    window.history.replaceState({}, "", "/?demo=1");
+    render(<App />);
+
+    expect(screen.getByRole("link", { name: /去开通/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "退出演示模式" }),
+    ).toBeInTheDocument();
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("shows real logistics and ad material in the demo instead of a wall of dashes", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/?demo=1");
+    render(<App />);
+
+    await goTo(user, /样品追踪/);
+    expect(screen.getAllByText(/USPS|UPS|FedEx/).length).toBeGreaterThan(0);
+
+    await goTo(user, /投流素材库/);
+    expect(screen.getAllByText(/tiktok\.com/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("button", { name: "产品演示" }),
+    ).toBeInTheDocument();
+    window.history.replaceState({}, "", "/");
   });
 });

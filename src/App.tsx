@@ -102,6 +102,7 @@ import {
   resolveChannelForPlatform,
 } from "./platforms";
 import { activeLicenseKey } from "./license";
+import { licenseSalesInfo } from "./licenseSalesInfo";
 import type { SettingsPromptHelperField } from "./features/settings/settingsTypes";
 import type {
   DashboardCampaignCardView,
@@ -109,7 +110,10 @@ import type {
   DashboardMetricCardView,
   WorkbenchFilterKey,
 } from "./features/dashboard/dashboardTypes";
-import type { MessageComposerProps } from "./features/messaging/messageComposerTypes";
+import type {
+  MessageComposerProps,
+  VideoProgressDraft,
+} from "./features/messaging/messageComposerTypes";
 import "./styles.css";
 
 const FILMING_REQUIREMENTS_STORAGE_KEY = "tiktokCreatorSop.filmingRequirements";
@@ -706,6 +710,19 @@ function daysDelivered(row: CreatorRow) {
   return row.sampleDeliveredDate ? daysSince(row.sampleDeliveredDate) : null;
 }
 
+/**
+ * A delivery date in the future is a scheduled arrival, not a negative age.
+ * The column printed the raw difference, so a sample still in transit read
+ * "签收后天数 -2", which looks like a bug in the tool rather than a date.
+ */
+function deliveredDaysLabel(row: CreatorRow): string {
+  const days = daysDelivered(row);
+  if (days === null) return "—";
+  if (days < 0) return `预计 ${Math.abs(days)} 天后到`;
+  if (days === 0) return "今天签收";
+  return String(days);
+}
+
 function sampleHint(row: CreatorRow, requiredVideos: number) {
   const status = inferStatus(row, requiredVideos);
   const deliveredDays = daysDelivered(row);
@@ -869,7 +886,17 @@ function App() {
     markArrivedSamplesDelivered(loadCreatorRows()),
   );
   const [activeModule, setActiveModule] = useState<ModuleKey>("dashboard");
+  /**
+   * Switching pages puts you at the top of the new one — see the effect below.
+   */
+  function goToModule(key: ModuleKey) {
+    setActiveModule(key);
+  }
   const [fileName, setFileName] = useState("");
+  /** Selected hook angle in the ads library, or "" for all of them. */
+  const [adsHookFilter, setAdsHookFilter] = useState("");
+  const [videoProgressDraft, setVideoProgressDraft] =
+    useState<VideoProgressDraft | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<Toast>(null);
   const [importSummary, setImportSummary] = useState("");
@@ -1419,6 +1446,20 @@ function App() {
   useEffect(() => saveCreatorRows(rows), [rows]);
 
   /**
+   * Scroll position used to carry over between pages, so leaving the workbench
+   * part-way down and opening Settings landed you in the middle of it with the
+   * heading off screen — and on a shorter page the browser clamped to the
+   * bottom, which read as the page having loaded wrong.
+   *
+   * `scrollingElement` rather than `window.scrollTo` so this stays silent in
+   * jsdom, which has no layout to scroll.
+   */
+  useEffect(() => {
+    const scroller = document.scrollingElement ?? document.documentElement;
+    if (scroller) scroller.scrollTop = 0;
+  }, [activeModule]);
+
+  /**
    * Clear a DeepSeek failure as soon as it stops being about the creator on
    * screen. `handleSelectCreator` clears it too, but the queue also moves on
    * its own — marking a message sent drops that creator out of the queue and
@@ -1718,9 +1759,12 @@ function App() {
                 normalizeStoreId(entry.row.storeId, entry.row.storeName),
             )
             .map((campaign) => campaign.productName),
+          channelOptions: channelsForPlatform(
+            campaignPlatform(campaignForRow(entry.row)),
+          ),
         };
       }),
-    [filteredRows, rows, mergedCampaigns],
+    [filteredRows, rows, mergedCampaigns, campaignForRow],
   );
 
   const creatorStatusOptions: CreatorStatusOption[] = creatorStatuses.map(
@@ -1946,6 +1990,7 @@ function App() {
             replyConcession,
             creatorTier,
             showNextCreatorPrompt,
+            videoProgressDraft,
             messageOutputRef: messageAreaRef,
           },
           actions: {
@@ -1979,6 +2024,12 @@ function App() {
             markCreatorNoReply,
             markVideoProgress,
             updateVideoProgressManually: handleManualVideoProgressUpdate,
+            updateVideoProgressDraft: (field, value) =>
+              setVideoProgressDraft((draft) =>
+                draft ? { ...draft, [field]: value } : draft,
+              ),
+            submitVideoProgressDraft,
+            cancelVideoProgressDraft: () => setVideoProgressDraft(null),
             markCreatorOutcome,
             markCreatorSkippedToday,
             processNextCreator: handleProcessNextCreator,
@@ -2209,7 +2260,7 @@ function App() {
   }
 
   function handleDashboardCardClick(card: (typeof dashboardCards)[number]) {
-    setActiveModule("dashboard");
+    goToModule("dashboard");
     setWorkbenchFilter({ key: card.filterKey, label: card.label });
     setFollowupSearch("");
     setFollowupUrgency("All");
@@ -2267,7 +2318,7 @@ function App() {
     );
     setRows((currentRows) => [newRow, ...currentRows]);
     setSelectedCreatorId(newRow.id);
-    setActiveModule("creators");
+    goToModule("creators");
     setPendingDuplicateAdd(null);
     setToast({
       tone: "success",
@@ -2300,7 +2351,7 @@ function App() {
         );
         if (!draftStore) {
           setToast({ tone: "warning", text: "请选择店铺/品牌后再新增达人" });
-          setActiveModule("creators");
+          goToModule("creators");
           return;
         }
       }
@@ -2328,7 +2379,7 @@ function App() {
         tone: "warning",
         text: `${storeName} 还没有产品项目，请先在「设置」里新增产品，再添加达人。`,
       });
-      setActiveModule("settings");
+      goToModule("settings");
       return;
     }
     const matchedCampaign =
@@ -2390,7 +2441,7 @@ function App() {
           ? "该达人在当前店铺的同一产品项目下可能已重复录入，建议检查是否需要合并。"
           : "同店铺多样品：该达人在当前店铺有不同产品合作，可继续保存。",
       });
-      setActiveModule("creators");
+      goToModule("creators");
       return;
     }
     if (creatorName && duplicate.multiSample) {
@@ -2804,7 +2855,13 @@ function App() {
   }
 
   function finishProcessing(messageText: string) {
-    setTrackingStatus(messageText);
+    /**
+     * The outcome is shown once, on the "处理下一个达人" card that appears with
+     * it, plus a toast. `trackingStatus` is the inline line for actions that
+     * do not raise that card ("已复制英文话术。"), and setting it here printed
+     * the same sentence three times in a row down the panel.
+     */
+    setTrackingStatus("");
     setLastProcessingResult(messageText);
     setShowNextCreatorPrompt(true);
     setToast({ tone: "success", text: messageText });
@@ -2857,26 +2914,27 @@ function App() {
     );
   }
 
+  /**
+   * Opens the inline edit rather than walking the operator through four
+   * `window.prompt` dialogs. The old chain showed one field at a time, took
+   * dates as free text with no validation, and dropped everything already
+   * typed if the last dialog was cancelled.
+   */
   function handleManualVideoProgressUpdate() {
     if (!selectedTask) return;
+    setVideoProgressDraft({
+      progress:
+        selectedTask.videoProgress || `0/${requiredVideosForRow(selectedTask)}`,
+      firstDate: selectedTask.firstVideoPostedDate || "",
+      latestDate: selectedTask.latestVideoPostedDate || "",
+      note: "",
+    });
+  }
+
+  function submitVideoProgressDraft() {
+    if (!selectedTask || !videoProgressDraft) return;
+    const { progress, firstDate, latestDate, note } = videoProgressDraft;
     const selectedRequiredVideos = requiredVideosForRow(selectedTask);
-    const progress = window.prompt(
-      "视频进度：可填 0/1、1/1、0/2、1/2 或自定义",
-      selectedTask.videoProgress || `0/${selectedRequiredVideos}`,
-    );
-    if (progress === null) return;
-    const firstDate = window.prompt(
-      "首条视频发布日期（YYYY-MM-DD，可留空）",
-      selectedTask.firstVideoPostedDate || "",
-    );
-    if (firstDate === null) return;
-    const latestDate = window.prompt(
-      "最近视频发布日期（YYYY-MM-DD，可留空）",
-      selectedTask.latestVideoPostedDate || firstDate || "",
-    );
-    if (latestDate === null) return;
-    const note =
-      window.prompt("视频进度备注（可留空）", "手动更新视频进度。") ?? "";
     const today = todayString();
     const normalizedProgress = normalizeVideoProgress(
       progress,
@@ -2912,6 +2970,7 @@ function App() {
         };
       }),
     );
+    setVideoProgressDraft(null);
     finishProcessing("已手动更新视频进度。");
   }
 
@@ -2944,7 +3003,7 @@ function App() {
           : row,
       ),
     );
-    setTrackingStatus("已记录处理结果。");
+    setTrackingStatus("");
     setLastProcessingResult("已记录处理结果。");
     setShowNextCreatorPrompt(true);
     setToast({
@@ -3200,7 +3259,7 @@ function App() {
           currentCreatorRef,
         }}
         actions={{
-          openCreatorDatabase: () => setActiveModule("creators"),
+          openCreatorDatabase: () => goToModule("creators"),
           selectCampaignCard: setSelectedCampaign,
           selectMetricCard: handleDashboardCardClick,
           toggleOnlyCurrentCreator: () =>
@@ -3410,7 +3469,11 @@ function App() {
                 value={channel}
                 onChange={(event) => setChannel(event.target.value as Channel)}
               >
-                {channelsForPlatform(composerPlatform).map((item) => (
+                {/* The template page's own campaign decides this, not whichever
+                    creator happens to be selected over on the workbench. The
+                    two lists disagreed: the workbench offered Instagram DM
+                    while this page showed only the platform-neutral pair. */}
+                {channelsForPlatform(templateContext.platform).map((item) => (
                   <option key={item}>{item}</option>
                 ))}
               </select>
@@ -3588,7 +3651,7 @@ function App() {
               // archived records for the search to land on anything.
               setSearch(displayName(row));
               setShowArchivedCollaborations(true);
-              setActiveModule("creators");
+              goToModule("creators");
             },
           }}
         />
@@ -3644,7 +3707,7 @@ function App() {
                     </td>
                     <td>{parseNumberFromNotes(row.notes, ["shipped date"])}</td>
                     <td>{row.sampleDeliveredDate || "—"}</td>
-                    <td>{daysDelivered(row) ?? "—"}</td>
+                    <td>{deliveredDaysLabel(row)}</td>
                     <td>{sampleHint(row, requiredVideosForRow(row))}</td>
                   </tr>
                 ))}
@@ -3733,28 +3796,65 @@ function App() {
   }
 
   function renderAds() {
-    const tags = [
-      "爪部清洁",
-      "遛后护理",
-      "猫咪互动",
-      "狗狗梳毛",
-      "产品演示",
-      "前后对比",
-      "UGC 口碑",
-      "高 CTR 潜力",
-    ];
+    const adRows = visibleRows.filter((row) =>
+      ["Ready for Ads", "Spark Ads Requested", "Posted"].includes(
+        inferStatus(row, requiredVideosForRow(row)),
+      ),
+    );
+    /**
+     * Hook angles come from the rows on screen, not from a hard-coded list.
+     *
+     * This used to be eight pet-grooming phrases rendered as plain spans:
+     * a beauty seller saw 猫咪互动 and 狗狗梳毛, and nobody saw anything happen
+     * when they clicked. Reading the values out of the material means every
+     * tag matches something, and they now filter.
+     */
+    const hookTags = Array.from(
+      new Set(
+        adRows
+          .map((row) => parseNumberFromNotes(row.notes, ["hook"]))
+          .filter((hook) => hook && hook !== "—"),
+      ),
+    ).sort();
+    const shownAdRows = adsHookFilter
+      ? adRows.filter(
+          (row) => parseNumberFromNotes(row.notes, ["hook"]) === adsHookFilter,
+        )
+      : adRows;
+    const adAuthLabel =
+      (activeCampaign && campaignPlatform(activeCampaign)
+        ? platformSpec(campaignPlatform(activeCampaign)!).adAuthorizationZh
+        : "投流授权") + "状态";
     return (
       <>
         {renderPageHeader(
           "投流素材库",
-          "沉淀可投流 UGC 视频，管理 Spark Ads 和素材授权。",
+          "沉淀可投流 UGC 视频，管理投流授权和素材授权。",
         )}
         <section className="panel table-panel">
-          <div className="tag-cloud">
-            {tags.map((tag) => (
-              <span key={tag}>{tag}</span>
-            ))}
-          </div>
+          {hookTags.length > 0 && (
+            <div className="tag-cloud">
+              <button
+                type="button"
+                className={adsHookFilter === "" ? "tag-active" : ""}
+                onClick={() => setAdsHookFilter("")}
+              >
+                全部 Hook
+              </button>
+              {hookTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className={adsHookFilter === tag ? "tag-active" : ""}
+                  onClick={() =>
+                    setAdsHookFilter(adsHookFilter === tag ? "" : tag)
+                  }
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="table-wrap">
             <table className="ops-table">
               <thead>
@@ -3763,48 +3863,48 @@ function App() {
                   <th>产品名称</th>
                   <th>视频链接</th>
                   <th>Hook 角度</th>
-                  <th>宠物类型</th>
+                  <th>受众 / 类型</th>
                   <th>使用场景</th>
                   <th>视频时长</th>
                   <th>自然播放量</th>
                   <th>互动表现</th>
                   <th>转化潜力</th>
-                  <th>Spark Ads 状态</th>
+                  <th>{adAuthLabel}</th>
                   <th>素材授权状态</th>
                   <th>达人备注</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleRows
-                  .filter((row) =>
-                    ["Ready for Ads", "Spark Ads Requested", "Posted"].includes(
-                      inferStatus(row, requiredVideosForRow(row)),
-                    ),
-                  )
-                  .map((row) => (
-                    <tr key={row.id}>
-                      <td>{displayName(row)}</td>
-                      <td>{row.product}</td>
-                      <td>
-                        {parseNumberFromNotes(row.notes, ["video url", "url"])}
-                      </td>
-                      <td>{parseNumberFromNotes(row.notes, ["hook"])}</td>
-                      <td>{parseNumberFromNotes(row.notes, ["pet type"])}</td>
-                      <td>{parseNumberFromNotes(row.notes, ["scene"])}</td>
-                      <td>{parseNumberFromNotes(row.notes, ["length"])}</td>
-                      <td>{parseNumberFromNotes(row.notes, ["views"])}</td>
-                      <td>{parseNumberFromNotes(row.notes, ["engagement"])}</td>
-                      <td>{parseNumberFromNotes(row.notes, ["potential"])}</td>
-                      <td>
-                        {inferStatus(row, requiredVideosForRow(row)) ===
-                        "Spark Ads Requested"
-                          ? "已申请"
-                          : "未申请"}
-                      </td>
-                      <td>{parseNumberFromNotes(row.notes, ["rights"])}</td>
-                      <td>{row.notes || "—"}</td>
-                    </tr>
-                  ))}
+                {shownAdRows.map((row) => (
+                  <tr key={row.id}>
+                    <td>{displayName(row)}</td>
+                    <td>{row.product}</td>
+                    <td>
+                      {parseNumberFromNotes(row.notes, ["video url", "url"])}
+                    </td>
+                    <td>{parseNumberFromNotes(row.notes, ["hook"])}</td>
+                    <td>
+                      {parseNumberFromNotes(row.notes, [
+                        "pet type",
+                        "audience",
+                        "受众",
+                      ])}
+                    </td>
+                    <td>{parseNumberFromNotes(row.notes, ["scene"])}</td>
+                    <td>{parseNumberFromNotes(row.notes, ["length"])}</td>
+                    <td>{parseNumberFromNotes(row.notes, ["views"])}</td>
+                    <td>{parseNumberFromNotes(row.notes, ["engagement"])}</td>
+                    <td>{parseNumberFromNotes(row.notes, ["potential"])}</td>
+                    <td>
+                      {inferStatus(row, requiredVideosForRow(row)) ===
+                      "Spark Ads Requested"
+                        ? "已申请"
+                        : "未申请"}
+                    </td>
+                    <td>{parseNumberFromNotes(row.notes, ["rights"])}</td>
+                    <td>{row.notes || "—"}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -4573,7 +4673,10 @@ function App() {
                     type="button"
                     key={item.key}
                     className={activeModule === item.key ? "active" : ""}
-                    onClick={() => setActiveModule(item.key)}
+                    aria-current={
+                      activeModule === item.key ? "page" : undefined
+                    }
+                    onClick={() => goToModule(item.key)}
                   >
                     <i>{navIcons[item.key]}</i>
                     <span>{item.label}</span>
@@ -4594,9 +4697,18 @@ function App() {
                 当前显示的是示例数据。本次会话不会读取或写入你的真实达人数据，所有改动刷新后即清空。
               </p>
             </div>
-            <a className="demo-banner-exit" href={exitDemoModeUrl()}>
-              退出演示模式
-            </a>
+            {/* The demo is the top of the funnel and used to have no way out
+                but "leave". The buy link goes to the same page the paywall
+                shows, so trying the tool and paying for it are one step
+                apart. */}
+            <div className="demo-banner-actions">
+              <a className="demo-banner-buy" href={exitDemoModeUrl()}>
+                去开通（{licenseSalesInfo().priceLabel} 一次付清）
+              </a>
+              <a className="demo-banner-exit" href={exitDemoModeUrl()}>
+                退出演示模式
+              </a>
+            </div>
           </div>
         )}
         {renderCampaignSelector()}

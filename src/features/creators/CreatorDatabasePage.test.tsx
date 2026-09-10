@@ -40,6 +40,7 @@ function createProps(
           roundIncomplete: false,
           canRestore: false,
           productOptions: ["Pet Brush"],
+          channelOptions: ["TikTok DM", "Email", "WhatsApp"],
           duplicate: {
             possibleDuplicate: false,
             multiSample: false,
@@ -192,6 +193,7 @@ describe("CreatorDatabasePage", () => {
             roundIncomplete: false,
             canRestore: true,
             productOptions: ["Pet Brush"],
+            channelOptions: ["TikTok DM", "Email", "WhatsApp"],
             duplicate: {
               possibleDuplicate: false,
               multiSample: false,
