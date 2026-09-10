@@ -878,14 +878,17 @@ describe("creator database redesigned table", () => {
     expect(screen.getByDisplayValue("beta_creator")).toBeInTheDocument();
     expect(screen.queryByDisplayValue("alpha_creator")).not.toBeInTheDocument();
 
-    await user.clear(screen.getAllByLabelText("产品名称")[0]);
-    await user.type(screen.getAllByLabelText("产品名称")[0], "Updated Brush");
+    // Product is a picker over the store's own campaigns, so a creator can
+    // only be moved to a product that actually has filming requirements.
+    const productPicker = screen.getAllByLabelText("产品名称")[0];
+    expect(productPicker.tagName).toBe("SELECT");
+    await user.selectOptions(productPicker, "Water Fountain");
     await waitFor(() => {
       const saved = JSON.parse(
         window.localStorage.getItem(CREATOR_ROWS_STORAGE_KEY) ?? "[]",
       ) as CreatorRow[];
       expect(saved.find((row) => row.id === "beta")?.product).toBe(
-        "Updated Brush",
+        "Water Fountain",
       );
     });
   });
@@ -1041,14 +1044,23 @@ describe("creator database redesigned table", () => {
         username: "alpha_creator",
         product: "Pet Brush",
       }),
+      creatorRow({
+        id: "gamma",
+        username: "gamma_creator",
+        product: "Cat Teaser Wand",
+      }),
     ]);
+    // Only the handle is asked for now; the product comes from the campaign
+    // picked at the top of the page, so it always names a real campaign.
     const prompt = vi.spyOn(window, "prompt");
-    prompt
-      .mockReturnValueOnce("alpha_creator")
-      .mockReturnValueOnce("Cat Teaser Wand");
+    prompt.mockReturnValueOnce("alpha_creator");
 
     render(<App />);
     await goTo(user, /达人数据库/);
+    await user.selectOptions(
+      screen.getAllByLabelText("当前产品项目")[0],
+      "Pet Brush",
+    );
     await user.click(screen.getByRole("button", { name: "新增达人" }));
 
     expect(screen.getByText("该达人已存在。你可以选择：")).toBeInTheDocument();
@@ -1070,7 +1082,20 @@ describe("creator database redesigned table", () => {
       const saved = JSON.parse(
         window.localStorage.getItem(CREATOR_ROWS_STORAGE_KEY) ?? "[]",
       ) as CreatorRow[];
-      expect(saved).toHaveLength(2);
+      expect(saved).toHaveLength(3);
+      expect(
+        saved.filter((row) => row.username === "alpha_creator"),
+      ).toHaveLength(2);
+    });
+
+    // The second sample is then pointed at another product from the picker,
+    // which only offers campaigns that exist.
+    const newRowPicker = screen.getAllByLabelText("产品名称")[0];
+    await user.selectOptions(newRowPicker, "Cat Teaser Wand");
+    await waitFor(() => {
+      const saved = JSON.parse(
+        window.localStorage.getItem(CREATOR_ROWS_STORAGE_KEY) ?? "[]",
+      ) as CreatorRow[];
       expect(saved.map((row) => row.product)).toContain("Cat Teaser Wand");
     });
   });
@@ -2469,7 +2494,9 @@ describe("templates, follow-up, samples, review, and ads modules", () => {
     render(<App />);
     await goTo(user, /内容审核/);
     expect(screen.getByText(/是否展示必须展示内容/)).toBeInTheDocument();
-    expect(screen.getByText(/是否挂 TikTok Shop 产品链接/)).toBeInTheDocument();
+    // A campaign with no platform chosen does not name one.
+    expect(screen.getByText(/是否按要求放了产品链接/)).toBeInTheDocument();
+    expect(screen.queryByText(/TikTok Shop 产品链接/)).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("审核通过")).toBeInTheDocument();
 
     await goTo(user, /投流素材库/);
@@ -3103,7 +3130,9 @@ describe("settings and prompt helper", () => {
     ).toBeInTheDocument();
     await goTo(user, /达人数据库/);
     expect(screen.getByDisplayValue("默认店铺")).toBeInTheDocument();
-    expect(screen.getByText("Legacy Product")).toBeInTheDocument();
+    expect(screen.getAllByLabelText("产品名称")[0]).toHaveValue(
+      "Legacy Product",
+    );
   });
 
   it("prefills saved reference links in the optional ChatGPT helper form", async () => {
@@ -3168,12 +3197,13 @@ describe("settings and prompt helper", () => {
     expect(screen.getAllByText("已复制提示词。").length).toBeGreaterThan(0);
   });
 
-  it("clears local creator data from Settings", async () => {
+  it("clears local creator data from Settings once the wipe is confirmed", async () => {
     const user = userEvent.setup();
     seedCreators([creatorRow({ id: "alpha", username: "alpha_creator" })]);
     vi.spyOn(window, "prompt")
       .mockReturnValueOnce("")
       .mockReturnValueOnce("智能宠物饮水机");
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
 
     render(<App />);
     await goTo(user, /设置/);
@@ -3185,6 +3215,25 @@ describe("settings and prompt helper", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "已清空本地达人数据。",
     );
+    // The count is what tells the operator how much is about to go.
+    expect(confirmSpy.mock.calls[0][0]).toContain("全部 1 条达人记录");
+  });
+
+  it("keeps local creator data when the wipe is cancelled", async () => {
+    const user = userEvent.setup();
+    seedCreators([creatorRow({ id: "alpha", username: "alpha_creator" })]);
+    vi.spyOn(window, "prompt")
+      .mockReturnValueOnce("")
+      .mockReturnValueOnce("智能宠物饮水机");
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    render(<App />);
+    await goTo(user, /设置/);
+    await user.click(screen.getByRole("button", { name: "清空当前数据" }));
+
+    expect(
+      window.localStorage.getItem(CREATOR_ROWS_STORAGE_KEY),
+    ).not.toBeNull();
   });
 
   it("syncs product video count to creator progress and shows database ledger counts", async () => {
@@ -3492,5 +3541,245 @@ describe("safe demo mode", () => {
       await screen.findByText("提示词已生成。请复制到 ChatGPT 使用。"),
     ).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("regressions found in the deep pass over the deployed build", () => {
+  /**
+   * The template library used to bail out to "[Product Name]" the moment a
+   * field contained a Chinese character. Every field on this page is written
+   * in Chinese by the seller, so the page emitted brackets on every campaign
+   * while the copy button stayed live.
+   */
+  it("translates a Chinese campaign into English templates instead of leaving placeholders", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      CAMPAIGNS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "steam-brush",
+          storeName: "默认店铺",
+          productName: "宠物蒸汽梳毛器",
+          platform: "tiktok",
+          sellingPoints: "蒸汽软化浮毛，梳毛同时收集毛发。",
+          requirements: ["每位达人 2 条视频"],
+          keyContentPoints: ["展示雾化功能", "展示清理过程"],
+          avoidShots: "",
+          videoCount: "每位达人 2 条视频",
+          videoLength: "每条视频 60 秒以上",
+          tagRequirement: "必须挂 TikTok Shop 产品链接",
+          productLink: "",
+          referenceLinks: [],
+          defaultMessageSetting: "",
+          notes: "",
+        },
+      ]),
+    );
+    seedCreators([
+      creatorRow({
+        id: "zh",
+        username: "zh_creator",
+        product: "宠物蒸汽梳毛器",
+      }),
+    ]);
+
+    render(<App />);
+    await goTo(user, /沟通话术模板/);
+
+    const templates = screen.getByRole("heading", {
+      name: "沟通话术模板",
+    }).parentElement?.parentElement?.parentElement;
+    const text = templates?.textContent ?? "";
+    expect(text).not.toContain("[Product Name]");
+    expect(text).not.toContain("[Product Selling Point]");
+    expect(text).not.toContain("[Number of Videos]");
+    expect(text).not.toContain("[Video Length]");
+    expect(text).not.toContain("[Product Tag Requirement]");
+    // And the Chinese configuration actually reached the English copy.
+    expect(text).toContain("steam grooming brush");
+    expect(text).toContain("2 videos");
+  });
+
+  /**
+   * A 401 from the paid-endpoint guard says "未激活：请先登录，或输入卡密。".
+   * The UI used to replace every failure with "请检查 API Key", sending a
+   * buyer after a key that is not theirs to set.
+   */
+  it("shows the server's own DeepSeek error instead of blaming an API key", async () => {
+    const user = userEvent.setup();
+    seedTikTokCampaignFor("智能宠物饮水机");
+    seedCreators([
+      creatorRow({
+        id: "replied",
+        username: "replied_creator",
+        currentStatus: "Replied",
+        trackingStatus: "Replied",
+        lastCreatorResponse: "Sure, Friday works.",
+      }),
+    ]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: "未激活：请先登录，或输入卡密。" }),
+      })),
+    );
+
+    render(<App />);
+    await user.click(
+      screen.getAllByRole("button", {
+        name: "根据上方重点生成英文回复",
+      })[0],
+    );
+
+    expect(
+      await screen.findByText("未激活：请先登录，或输入卡密。"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/请检查 API Key/)).not.toBeInTheDocument();
+  });
+
+  /**
+   * Marking a message sent drops that creator out of the queue and selects the
+   * next one without a click, so the click handler's cleanup never ran and the
+   * failure sat on top of the next creator's panel.
+   */
+  it("drops a DeepSeek error when the queue moves to the next creator", async () => {
+    const user = userEvent.setup();
+    seedTikTokCampaignFor("智能宠物饮水机");
+    seedCreators([
+      creatorRow({
+        id: "first",
+        username: "first_creator",
+        currentStatus: "Replied",
+        trackingStatus: "Replied",
+        lastCreatorResponse: "Sure, Friday works.",
+      }),
+      creatorRow({
+        id: "second",
+        username: "second_creator",
+        currentStatus: "Delivered",
+        sampleShippingStatus: "Delivered",
+        sampleDeliveredDate: "2026-06-01",
+      }),
+    ]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: "未激活：请先登录，或输入卡密。" }),
+      })),
+    );
+
+    render(<App />);
+    await user.click(
+      screen.getAllByRole("button", {
+        name: "根据上方重点生成英文回复",
+      })[0],
+    );
+    expect(
+      await screen.findByText("未激活：请先登录，或输入卡密。"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "标记为已发送" }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText("未激活：请先登录，或输入卡密。"),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  /**
+   * The platform dimension reached the outgoing English but not the Chinese
+   * surfaces the seller reads, so an Instagram campaign was audited against a
+   * TikTok Shop checklist.
+   */
+  it("keeps TikTok out of an Instagram campaign's audit checklist and script explanation", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      CAMPAIGNS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "ig-serum",
+          storeName: "默认店铺",
+          productName: "Glow Serum",
+          platform: "instagram",
+          sellingPoints: "",
+          requirements: [],
+          keyContentPoints: [],
+          avoidShots: "",
+          videoCount: "2",
+          videoLength: "",
+          tagRequirement: "",
+          productLink: "",
+          referenceLinks: [],
+          defaultMessageSetting: "",
+          notes: "",
+        },
+      ]),
+    );
+    seedCreators([
+      creatorRow({
+        id: "ig",
+        username: "ig_creator",
+        product: "Glow Serum",
+        contactMethod: "Instagram DM",
+        currentStatus: "Delivered",
+        sampleShippingStatus: "Delivered",
+        sampleDeliveredDate: "2026-06-01",
+      }),
+    ]);
+
+    render(<App />);
+
+    // The explanation under the generated script names Instagram, not TikTok.
+    const explanation = await screen.findByText(/这条消息用于/);
+    expect(explanation.textContent).toContain("Instagram");
+    expect(explanation.textContent).not.toContain("TikTok Shop");
+
+    await goTo(user, /内容审核/);
+    expect(screen.queryByText(/TikTok Shop/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/必须 @ 品牌账号，并在 Stories 用链接贴纸放产品链接/),
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * A typo in the old free-text product prompt created a campaign with no
+   * filming requirements, which then appeared in the product dropdown for good
+   * and handed the creator a brief built from category defaults.
+   */
+  it("never invents a product when adding a creator", async () => {
+    const user = userEvent.setup();
+    seedCreators([
+      creatorRow({ id: "alpha", username: "alpha_creator", product: "Comb A" }),
+    ]);
+    const prompt = vi
+      .spyOn(window, "prompt")
+      .mockReturnValueOnce("brand_new_creator");
+
+    render(<App />);
+    await goTo(user, /达人数据库/);
+    await user.click(screen.getByRole("button", { name: "新增达人" }));
+
+    // One prompt, for the handle. The product is no longer typed.
+    expect(prompt).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      const saved = JSON.parse(
+        window.localStorage.getItem(CREATOR_ROWS_STORAGE_KEY) ?? "[]",
+      ) as CreatorRow[];
+      expect(saved).toHaveLength(2);
+      expect(new Set(saved.map((row) => row.product))).toEqual(
+        new Set(["Comb A"]),
+      );
+    });
+
+    // And the product cell offers only campaigns that exist.
+    const options = Array.from(
+      (screen.getAllByLabelText("产品名称")[0] as HTMLSelectElement).options,
+    ).map((option) => option.value);
+    expect(options).toEqual(["Comb A"]);
   });
 });

@@ -48,6 +48,9 @@ export type PlatformSpec = {
    * collaboration model and the ad-ready statuses both assume one.
    */
   hasShop: boolean;
+  /** What asking a creator to let you boost their post is called here. */
+  adAuthorizationEn: string;
+  adAuthorizationZh: string;
 };
 
 export const PLATFORM_SPECS: PlatformSpec[] = [
@@ -63,6 +66,8 @@ export const PLATFORM_SPECS: PlatformSpec[] = [
     productLinkFallbackEn: "make sure the TikTok Shop product link is attached",
     productLinkFallbackZh: "必须挂 TikTok Shop 产品链接",
     hasShop: true,
+    adAuthorizationEn: "Spark Ads authorization / ad code",
+    adAuthorizationZh: "Spark Ads 授权或广告码",
   },
   {
     id: "instagram",
@@ -72,6 +77,8 @@ export const PLATFORM_SPECS: PlatformSpec[] = [
       "tag the brand account and add the product link with a link sticker in Stories",
     productLinkFallbackZh: "必须 @ 品牌账号，并在 Stories 用链接贴纸放产品链接",
     hasShop: false,
+    adAuthorizationEn: "partnership ad authorization for this branded content",
+    adAuthorizationZh: "品牌内容广告（Partnership Ads）授权",
   },
   {
     id: "facebook",
@@ -81,6 +88,8 @@ export const PLATFORM_SPECS: PlatformSpec[] = [
       "tag the brand page and include the product link in the post",
     productLinkFallbackZh: "必须 @ 品牌主页，并在正文里放产品链接",
     hasShop: false,
+    adAuthorizationEn: "branded content ad authorization",
+    adAuthorizationZh: "品牌内容广告授权",
   },
 ];
 
@@ -125,6 +134,32 @@ export function linkRequirementFallback(
   platform: Platform | undefined,
 ): string {
   return platform ? platformSpec(platform).productLinkFallbackEn : "";
+}
+
+/**
+ * The same requirement in Chinese, for the surfaces the seller reads rather
+ * than the creator: the audit checklist, field labels, the explanation under a
+ * generated script. These used to say "TikTok Shop" no matter what the
+ * campaign was running on, which is how an Instagram campaign ended up with a
+ * checklist item nobody could tick.
+ */
+export function linkRequirementFallbackZh(
+  platform: Platform | undefined,
+): string {
+  return platform ? platformSpec(platform).productLinkFallbackZh : "";
+}
+
+/**
+ * How the seller-facing copy should name the campaign's commerce setup, e.g.
+ * "TikTok Shop affiliate" or "Instagram 品牌合作". Empty when the platform is
+ * unknown, so callers leave the clause out rather than guessing.
+ */
+export function platformCommerceLabel(platform: Platform | undefined): string {
+  if (!platform) return "";
+  const spec = platformSpec(platform);
+  return spec.hasShop
+    ? `${spec.label} Shop affiliate`
+    : `${spec.label} 品牌合作`;
 }
 
 /** Whether a campaign still owes us a platform choice. */

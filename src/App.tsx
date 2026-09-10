@@ -35,11 +35,18 @@ import {
   defaultCollaborationTerms,
   defaultCreatorFilmingRequirements,
   generateMessage,
+  toEnglishRequirement,
   type CreatorFilmingRequirements,
   type ReplyTone,
 } from "./messageGenerator";
 import { DEFAULT_CREATOR_TIER, type CreatorTier } from "./messageVariants";
-import { detectProductCategory, getProductCategory } from "./productCategories";
+import {
+  detectProductCategory,
+  getProductCategory,
+  translateContentPointsDetailed,
+  translateProductName,
+  type ProductCategoryId,
+} from "./productCategories";
 import {
   ALL_STORES,
   DEFAULT_STORE_ID,
@@ -65,6 +72,7 @@ import type {
   Channel,
   CreatorRow,
   GeneratedMessage,
+  Platform,
   Task,
 } from "./types";
 import { CreatorDatabasePage } from "./features/creators/CreatorDatabasePage";
@@ -87,6 +95,8 @@ import {
   campaignPlatform,
   channelsForPlatform,
   fieldsNamingOtherPlatform,
+  linkRequirementFallback,
+  linkRequirementFallbackZh,
   platformLabel,
   platformSpec,
   resolveChannelForPlatform,
@@ -162,11 +172,13 @@ const emptyTemplateForm: TemplateForm = {
   creatorName: "",
   productName: defaultCreatorFilmingRequirements.productName,
   sellingPoint: "",
-  requirement:
-    "Show a real pet using the product, clear unboxing/use process, CTA, and TikTok Shop product card.",
+  // Left blank rather than seeded with pet- and TikTok-specific wording: the
+  // form is refilled from the selected campaign, and a stale default is how a
+  // beauty campaign ended up asking for a real pet on camera.
+  requirement: "",
   length: "40s+",
   videos: "2",
-  tagRequirement: "Attach the TikTok Shop product card before publishing.",
+  tagRequirement: "",
   trackingNumber: "",
   deadline: "",
 };
@@ -419,6 +431,24 @@ function outgoingEnglishValue(value: string, fallback: string): string {
   const trimmed = value.trim();
   if (!trimmed || containsChinese(trimmed)) return fallback;
   return trimmed;
+}
+
+/**
+ * The same guard, for clauses a message can do without. Returning "" lets the
+ * caller drop the clause; a bracketed placeholder in an outgoing English
+ * message is worse than not mentioning the thing at all.
+ */
+function outgoingEnglishText(value: string): string {
+  const trimmed = value.trim();
+  return !trimmed || containsChinese(trimmed) ? "" : trimmed;
+}
+
+function joinEnglishList(items: string[]): string {
+  const parts = items.filter(Boolean);
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return parts[0];
+  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+  return `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
 }
 
 function safeLower(value: string | undefined) {
@@ -695,44 +725,86 @@ function sampleHint(row: CreatorRow, requiredVideos: number) {
   return "按下一次跟进日期复查。";
 }
 
-function buildTemplateMessages(form: TemplateForm): TemplateMessage[] {
+/**
+ * What the template library needs to turn a campaign's Chinese configuration
+ * into English a creator can read: the product category supplies the
+ * vocabulary, the platform supplies the link requirement.
+ */
+type TemplateContext = {
+  categoryId: ProductCategoryId | undefined;
+  platform: Platform | undefined;
+};
+
+/** Joins the parts of a sentence that survived, dropping the ones that did not. */
+function sentence(...parts: (string | false | null | undefined)[]): string {
+  return parts.filter(Boolean).join(" ");
+}
+
+function buildTemplateMessages(
+  form: TemplateForm,
+  context: TemplateContext,
+): TemplateMessage[] {
+  const category = getProductCategory(context.categoryId);
   const creator = outgoingEnglishValue(form.creatorName, "[Creator Name]");
-  const product = outgoingEnglishValue(form.productName, "[Product Name]");
-  const sellingPoint = outgoingEnglishValue(
-    form.sellingPoint,
-    "[Product Selling Point]",
+
+  // Every campaign field below is written in Chinese by the seller. Running
+  // them through the same translators the daily workbench uses is the whole
+  // point: this page used to bail out to "[Product Name]" the moment it saw a
+  // Chinese character, which for a Chinese seller meant always.
+  const product = translateProductName(form.productName, category.id);
+  const sellingPoint = outgoingEnglishText(form.sellingPoint);
+  const requirement = joinEnglishList(
+    translateContentPointsDetailed(
+      form.requirement.split(/[；;\n]/),
+      category.id,
+    ).points,
   );
-  const requirement = outgoingEnglishValue(
-    form.requirement,
-    "[Video Requirement]",
-  );
-  const length = outgoingEnglishValue(form.length, "[Video Length]");
-  const videos = outgoingEnglishValue(form.videos, "[Number of Videos]");
-  const tag = outgoingEnglishValue(
-    form.tagRequirement,
-    "[Product Tag Requirement]",
-  );
+  const length = toEnglishRequirement(form.length, context.platform);
+  const videoCount = parseRequiredVideoCountText(form.videos);
+  const videos = videoCount
+    ? `${videoCount} ${videoCount === 1 ? "video" : "videos"}`
+    : "";
+  const tag =
+    outgoingEnglishText(form.tagRequirement) ||
+    linkRequirementFallback(context.platform);
   const tracking = outgoingEnglishValue(
     form.trackingNumber,
     "[Tracking Number]",
   );
   const deadline = outgoingEnglishValue(form.deadline, "[Deadline]");
 
+  const spec = context.platform ? platformSpec(context.platform) : undefined;
+  const linkReminderName = spec?.hasShop ? "提醒挂商品卡" : "提醒补产品链接";
+  const adAuthEn = spec?.adAuthorizationEn ?? "ad authorization";
+  const adAuthZh = spec?.adAuthorizationZh ?? "投流授权";
+
   return [
     {
       name: "初次邀约",
-      english: `Hi ${creator}, we love your pet content and would like to invite you to collaborate on ${product}. Key selling point: ${sellingPoint}. The requirement is ${videos} video(s), ${length}, with ${tag}. Are you open to receiving a sample?`,
+      english: sentence(
+        `Hi ${creator}, we love ${category.outreachHook} and would like to invite you to collaborate on ${product}.`,
+        sellingPoint && `Key selling point: ${sellingPoint}.`,
+        (videos || length || tag) &&
+          `The requirement is ${joinEnglishList([videos, length, tag])}.`,
+        "Are you open to receiving a sample?",
+      ),
       chinese: `向 ${creator} 发起首次合作邀约，说明 ${product} 的核心卖点、视频数量、时长和挂车要求，并询问是否愿意收样。`,
     },
     {
       name: "达人同意合作",
-      english: `Amazing, ${creator}! For ${product}, please cover: ${requirement}. Please keep each video ${length}, publish ${videos} video(s), and ${tag}. Deadline target: ${deadline}.`,
+      english: sentence(
+        `Amazing, ${creator}!`,
+        requirement && `For ${product}, please cover: ${requirement}.`,
+        (length || videos || tag) &&
+          `Please ${joinEnglishList([length, videos && `publish ${videos}`, tag])}.`,
+        `Deadline target: ${deadline}.`,
+      ),
       chinese: `达人同意合作后，确认 ${product} 的拍摄要求、视频时长、视频数量、挂车要求和目标截止时间。`,
     },
     {
       name: "样品已寄出",
-      english: `Your ${product} sample has been shipped. Tracking number: ${tracking}. Once it arrives, please test it with a real pet scene and share your posting plan.`,
-      chinese: `通知达人样品已寄出，提供物流单号，并提醒签收后在真实宠物场景中测试产品、反馈发布计划。`,
+      english: `Your ${product} sample has been shipped. Tracking number: ${tracking}. Once it arrives, please try it in ${category.useCasePhrase} and share your posting plan.`,
+      chinese: `通知达人样品已寄出，提供物流单号，并提醒签收后在真实使用场景中测试产品、反馈发布计划。`,
     },
     {
       name: "样品已签收跟进",
@@ -741,23 +813,42 @@ function buildTemplateMessages(form: TemplateForm): TemplateMessage[] {
     },
     {
       name: "催发视频",
-      english: `Hi ${creator}, just checking in on the ${product} video(s). The target is ${videos} video(s) by ${deadline}. Please let us know if you need anything before posting.`,
-      chinese: `达人已收样但视频未发布时，提醒 ${videos} 条视频和 ${deadline} 截止时间，同时保留支持口径。`,
+      english: sentence(
+        `Hi ${creator}, just checking in on the ${product} content.`,
+        videos
+          ? `The target is ${videos} by ${deadline}.`
+          : `The target date is ${deadline}.`,
+        "Please let us know if you need anything before posting.",
+      ),
+      chinese: `达人已收样但视频未发布时，提醒视频数量和 ${deadline} 截止时间，同时保留支持口径。`,
     },
     {
-      name: "提醒挂商品卡",
-      english: `Thanks for posting! One important fix: please attach the TikTok Shop product card for ${product}. ${tag}`,
-      chinese: `达人已发布但未挂商品卡时，提醒其为 ${product} 补挂 TikTok Shop 商品卡。`,
+      // The link requirement is the campaign's own, so this reads correctly on
+      // a platform that has no shop and no product card to attach.
+      name: linkReminderName,
+      english: sentence(
+        "Thanks for posting! One important fix:",
+        tag
+          ? `for the ${product} post, please ${tag.replace(/^please\s+/i, "")}.`
+          : `please add the product link for ${product} to the post.`,
+      ),
+      chinese: `达人已发布但没按要求放产品链接时，提醒其为 ${product} 补上。`,
     },
     {
       name: "要求修改视频",
-      english: `Thanks for the draft/post. Could you revise it to include: ${requirement}. Please also keep it ${length} and avoid unsupported claims.`,
+      english: sentence(
+        "Thanks for the draft/post.",
+        requirement && `Could you revise it to include: ${requirement}.`,
+        length
+          ? `Please also ${length.replace(/^please\s+/i, "")} and avoid unsupported claims.`
+          : "Please also avoid unsupported claims.",
+      ),
       chinese: `视频草稿或已发布内容不符合要求时，清楚说明需要补充的拍摄点、时长要求和合规风险。`,
     },
     {
-      name: "索要 Spark Ads 授权",
-      english: `This video looks strong for paid boosting. Could you grant Spark Ads authorization / ad code for the ${product} post?`,
-      chinese: `视频表现适合投流时，向达人索要 ${product} 内容的 Spark Ads 授权或广告码。`,
+      name: `索要${adAuthZh}`,
+      english: `This video looks strong for paid boosting. Could you grant ${adAuthEn} for the ${product} post?`,
+      chinese: `视频表现适合投流时，向达人索要 ${product} 内容的${adAuthZh}。`,
     },
     {
       name: "合作取消",
@@ -1324,12 +1415,28 @@ function App() {
     // handleSelectCreator clears the override.
     handleSelectCreator(nextTask.id);
   }
-  const templateMessages = useMemo(
-    () => buildTemplateMessages(templateForm),
-    [templateForm],
-  );
 
   useEffect(() => saveCreatorRows(rows), [rows]);
+
+  /**
+   * Clear a DeepSeek failure as soon as it stops being about the creator on
+   * screen. `handleSelectCreator` clears it too, but the queue also moves on
+   * its own — marking a message sent drops that creator out of the queue and
+   * the next one becomes selected without any click. The error used to ride
+   * along, so a failure on one creator sat on top of the next one's panel, and
+   * survived a trip through another page.
+   *
+   * Adjusted during render rather than in an effect, the same way the template
+   * form resyncs below: React's own pattern for state derived from a change in
+   * what is selected, and it avoids the extra render an effect would cause.
+   */
+  const selectedTaskId = selectedTask?.id ?? "";
+  const [deepSeekErrorTaskId, setDeepSeekErrorTaskId] =
+    useState(selectedTaskId);
+  if (deepSeekErrorTaskId !== selectedTaskId) {
+    setDeepSeekErrorTaskId(selectedTaskId);
+    if (deepSeekError) setDeepSeekError("");
+  }
 
   useEffect(() => saveCampaigns(mergedCampaigns), [mergedCampaigns]);
   /*
@@ -1374,6 +1481,41 @@ function App() {
    * pattern for this, and avoids the extra render an effect would cause.
    */
   const templateCampaignTarget = activeCampaign ?? mergedCampaigns[0];
+
+  /**
+   * The vocabulary the templates translate into. Taken from the creator's own
+   * campaign when one is selected, so a template for an Instagram campaign
+   * stops asking for a TikTok Shop product card.
+   */
+  const templateContext = useMemo<TemplateContext>(() => {
+    const campaign = selectedTemplateCreator
+      ? campaignForRow(selectedTemplateCreator)
+      : templateCampaignTarget;
+    const requirements = campaignToFilmingRequirements(
+      campaign,
+      filmingRequirements,
+    );
+    return {
+      categoryId:
+        requirements.categoryId ??
+        detectProductCategory(
+          requirements.productName,
+          requirements.sellingPoints,
+          requirements.requiredScenes,
+        ),
+      platform: campaignPlatform(campaign),
+    };
+  }, [
+    selectedTemplateCreator,
+    templateCampaignTarget,
+    campaignForRow,
+    filmingRequirements,
+  ]);
+
+  const templateMessages = useMemo(
+    () => buildTemplateMessages(templateForm, templateContext),
+    [templateForm, templateContext],
+  );
   const templateSyncKey = `${
     templateCampaignTarget ? campaignOptionValue(templateCampaignTarget) : ""
   }|${selectedTemplateCreator?.id ?? ""}`;
@@ -1569,9 +1711,16 @@ function App() {
             multiSample: duplicate.multiSample,
             crossStoreCreator: duplicate.crossStoreCreator,
           },
+          productOptions: mergedCampaigns
+            .filter(
+              (campaign) =>
+                normalizeStoreId(campaign.storeId, campaign.storeName) ===
+                normalizeStoreId(entry.row.storeId, entry.row.storeName),
+            )
+            .map((campaign) => campaign.productName),
         };
       }),
-    [filteredRows, rows],
+    [filteredRows, rows, mergedCampaigns],
   );
 
   const creatorStatusOptions: CreatorStatusOption[] = creatorStatuses.map(
@@ -1757,11 +1906,14 @@ function App() {
     selectedTask &&
     (usesHistoricalTaskSource || isArchivedCollaboration(selectedTask)),
   );
-  const deepSeekDisplayError = deepSeekError
-    ? deepSeekError.includes("DEEPSEEK_API_KEY")
-      ? "未配置 DEEPSEEK_API_KEY，无法调用 DeepSeek。"
-      : "DeepSeek 调用失败，请检查 API Key 或稍后重试。"
-    : "";
+  /**
+   * The server already says exactly what went wrong — "未激活：请先登录，或输入
+   * 卡密。", "登录已过期，请重新登录。", "未配置 DEEPSEEK_API_KEY…". This used
+   * to overwrite all of them with "请检查 API Key", which sent a buyer looking
+   * for a key they never had and could not set. Only a failure with no message
+   * of its own (a dropped connection) gets the generic line now.
+   */
+  const deepSeekDisplayError = deepSeekError || "";
   const dashboardMessageComposerProps: MessageComposerProps | null =
     shouldShowReplyBlock && selectedTask
       ? {
@@ -1781,6 +1933,9 @@ function App() {
           uiState: {
             historicalReadOnly: isHistoricalReadOnly,
             loadingAction: deepSeekLoadingAction,
+            deepSeekUnavailableReason: demoMode
+              ? "演示模式不调用 DeepSeek，上面的英文话术仍然是完整的本地生成结果。"
+              : "",
             translationExpanded: isTranslationExpanded,
             translationEditing: isTranslationEditing,
             advancedReplyOpen: isAdvancedReplyOpen,
@@ -2114,7 +2269,10 @@ function App() {
     setSelectedCreatorId(newRow.id);
     setActiveModule("creators");
     setPendingDuplicateAdd(null);
-    setToast({ tone: "success", text: "已新增达人，可直接编辑表格字段。" });
+    setToast({
+      tone: "success",
+      text: `已新增达人到「${newRow.product}」，可在表格里直接编辑字段或改产品。`,
+    });
   }
 
   function handleAddCreator() {
@@ -2155,20 +2313,31 @@ function App() {
         normalizeStoreId(campaign.storeId, campaign.storeName) === storeId &&
         (showArchivedProducts || !campaign.archivedAt),
     );
-    const defaultProduct =
-      activeCampaign &&
+    /**
+     * The product comes from the campaign picker at the top of the page, not
+     * from a free-text prompt.
+     *
+     * Typing it was how a single typo created a whole phantom product: the name
+     * matched no campaign, so `ensureCampaign` quietly built one with no
+     * filming requirements, it appeared in the product dropdown for good, and
+     * the creator's brief silently fell back to category defaults that looked
+     * plausible. There is no product here that is not already a campaign.
+     */
+    if (storeCampaigns.length === 0) {
+      setToast({
+        tone: "warning",
+        text: `${storeName} 还没有产品项目，请先在「设置」里新增产品，再添加达人。`,
+      });
+      setActiveModule("settings");
+      return;
+    }
+    const matchedCampaign =
+      (activeCampaign &&
       normalizeStoreId(activeCampaign.storeId, activeCampaign.storeName) ===
         storeId
-        ? activeCampaign.productName
-        : (storeCampaigns[0]?.productName ?? filmingRequirements.productName);
-    const choice = window.prompt(
-      `所属产品（仅限 ${storeName}；同达人多样品时必须填写不同产品 / 样品项目）：`,
-      defaultProduct,
-    );
-    const productName = choice?.trim() || defaultProduct;
-    const matchedCampaign = storeCampaigns.find(
-      (campaign) => campaign.productName === productName,
-    );
+        ? storeCampaigns.find((campaign) => campaign.id === activeCampaign.id)
+        : undefined) ?? storeCampaigns[0];
+    const productName = matchedCampaign.productName;
     const productRequirement = parseRequiredVideos(
       campaignToFilmingRequirements(matchedCampaign, filmingRequirements),
     );
@@ -2409,7 +2578,7 @@ function App() {
       { label: "视频数量要求", value: requirements.videoCount },
       { label: "不希望达人这样拍", value: requirements.avoidShots },
       {
-        label: "挂车 / TikTok Shop 产品链接要求",
+        label: "产品链接要求",
         value: requirements.productLinkRequirement,
       },
       { label: "参考视频链接", value: requirements.referenceVideoLinks },
@@ -2430,7 +2599,7 @@ function App() {
       `视频时长要求：${requirements.videoLength}`,
       `视频数量要求：${requirements.videoCount}`,
       `不希望达人这样拍：${requirements.avoidShots}`,
-      `挂车 / TikTok Shop 产品链接要求：${requirements.productLinkRequirement}`,
+      `产品链接要求：${requirements.productLinkRequirement}`,
       `参考视频链接：${requirements.referenceVideoLinks}`,
     ]
       .filter(Boolean)
@@ -2473,7 +2642,7 @@ function App() {
 
   function deepSeekErrorMessage(error: unknown): string {
     if (error instanceof Error && error.message) return error.message;
-    return "DeepSeek 调用失败，请检查 API Key 或稍后重试。";
+    return "DeepSeek 调用失败，请稍后重试。";
   }
 
   async function callDeepSeek(action: DeepSeekAction) {
@@ -2500,9 +2669,7 @@ function App() {
         DeepSeekTranslateResult & DeepSeekGenerateResult & { error: string }
       >;
       if (!response.ok)
-        throw new Error(
-          result.error || "DeepSeek 调用失败，请检查 API Key 或稍后重试。",
-        );
+        throw new Error(result.error || "DeepSeek 调用失败，请稍后重试。");
 
       if (action === "translate_creator_reply") {
         setDeepSeekChineseTranslation(result.chineseTranslation || "");
@@ -3494,17 +3661,33 @@ function App() {
   }
 
   function reviewChecklistForRow(row: CreatorRow) {
+    const campaign = campaignForRow(row);
     const requirements = campaignToFilmingRequirements(
-      campaignForRow(row),
+      campaign,
       activeFilmingRequirements,
     );
+    /**
+     * The link the reviewer checks for is whatever the campaign asked for, and
+     * failing that the one its platform implies. The label used to name TikTok
+     * Shop outright, so an Instagram campaign was audited against a product
+     * card it has no way to attach.
+     *
+     * The label stays generic even when the platform is known: pairing it with
+     * the campaign's own wording produced a line that contradicted itself when
+     * the two disagreed. Flagging that disagreement is already
+     * `fieldsNamingOtherPlatform`'s job on the settings page.
+     */
+    const linkFallbackZh = linkRequirementFallbackZh(
+      campaignPlatform(campaign),
+    );
+    const linkCheckLabel = "是否按要求放了产品链接";
     return [
       `是否展示必须展示内容：${requirements.requiredScenes || "按 Campaign 配置"}`,
       `是否体现产品卖点：${requirements.sellingPoints || "按 Campaign 配置"}`,
       `是否满足视频时长要求：${requirements.videoLength || "按 Campaign 配置"}`,
       `是否满足视频数量要求：${requirements.videoCount || "按 Campaign 配置"}`,
       `是否避免“不希望达人这样拍”的内容：${requirements.avoidShots || "按 Campaign 配置"}`,
-      `是否挂 TikTok Shop 产品链接：${requirements.productLinkRequirement || "按 Campaign 配置"}`,
+      `${linkCheckLabel}：${requirements.productLinkRequirement || linkFallbackZh || "按 Campaign 配置"}`,
       `是否参考了正确的视频方向：${requirements.referenceVideoLinks || "按 Campaign 配置"}`,
     ];
   }
@@ -4294,6 +4477,21 @@ function App() {
               setPromptCopyStatus("已复制提示词。"),
             ),
           clearLocalCreatorData: () => {
+            /**
+             * The one irreversible action in the app, and the only one that
+             * had no confirmation at all. Creator data lives in this browser
+             * and nowhere else — no server copy, no undo — so a single stray
+             * click used to end the whole database. The count is in the prompt
+             * because "清空当前数据" does not convey how much is at stake.
+             */
+            if (rows.length > 0) {
+              const confirmed = window.confirm(
+                `确定清空这台电脑上的全部 ${rows.length} 条达人记录吗？\n\n` +
+                  "数据只存在本浏览器里，服务器没有备份，清空后无法恢复。\n" +
+                  "建议先用「导出 CSV」备份一份。",
+              );
+              if (!confirmed) return;
+            }
             clearSavedCreatorRows();
             setRows([]);
             setToast({ tone: "success", text: "已清空本地达人数据。" });

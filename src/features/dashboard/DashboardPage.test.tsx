@@ -131,6 +131,7 @@ function createMessageComposerProps(): MessageComposerProps {
     uiState: {
       historicalReadOnly: false,
       loadingAction: null,
+      deepSeekUnavailableReason: "",
       translationExpanded: false,
       translationEditing: false,
       advancedReplyOpen: false,

@@ -23,6 +23,12 @@ export type MessageComposerData = {
 export type MessageComposerUiState = {
   historicalReadOnly: boolean;
   loadingAction: MessageComposerLoadingAction;
+  /**
+   * Why the DeepSeek buttons cannot be used right now, or "" when they can.
+   * Shown next to them and used to disable them, so a demo session stops
+   * offering a call that can only come back 401.
+   */
+  deepSeekUnavailableReason: string;
   translationExpanded: boolean;
   translationEditing: boolean;
   advancedReplyOpen: boolean;

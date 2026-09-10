@@ -35,6 +35,7 @@ function createProps(
     uiState: {
       historicalReadOnly: false,
       loadingAction: null,
+      deepSeekUnavailableReason: "",
       translationExpanded: false,
       translationEditing: false,
       advancedReplyOpen: false,

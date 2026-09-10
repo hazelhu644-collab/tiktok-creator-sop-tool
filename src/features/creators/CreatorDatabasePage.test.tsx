@@ -39,6 +39,7 @@ function createProps(
           archived: false,
           roundIncomplete: false,
           canRestore: false,
+          productOptions: ["Pet Brush"],
           duplicate: {
             possibleDuplicate: false,
             multiSample: false,
@@ -190,6 +191,7 @@ describe("CreatorDatabasePage", () => {
             archived: true,
             roundIncomplete: false,
             canRestore: true,
+            productOptions: ["Pet Brush"],
             duplicate: {
               possibleDuplicate: false,
               multiSample: false,

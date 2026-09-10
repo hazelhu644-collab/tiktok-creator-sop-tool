@@ -19,6 +19,7 @@ import {
   isDirectMessage,
   isShortFormChannel,
   linkRequirementFallback,
+  platformCommerceLabel,
 } from "./platforms";
 import {
   DEFAULT_CREATOR_TIER,
@@ -150,14 +151,15 @@ export const defaultCreatorFilmingRequirements: CreatorFilmingRequirements = {
   videoLength: "每条视频 60 秒以上",
   videoCount: "每位达人 2 条视频",
   avoidShots: "",
-  productLinkRequirement:
-    "必须挂 TikTok Shop 产品链接，并按 campaign 要求 tag 品牌账号。",
+  // Left blank on purpose: the link requirement depends on the platform, and
+  // `linkRequirementFallback` supplies the right wording once a campaign has
+  // one. A default naming TikTok Shop reached Instagram campaigns unchanged.
+  productLinkRequirement: "",
   referenceVideoLinks: "",
   requirements: [
     "每位达人 2 条视频",
     "每条视频 60 秒以上",
     "必须 tag 品牌账号",
-    "必须挂 TikTok Shop 产品链接",
   ],
   keyContentPoints: [
     "展示雾化功能",
@@ -795,7 +797,7 @@ function toEnglishProductName(
   return translateProductName(product, categoryId);
 }
 
-function toEnglishRequirement(
+export function toEnglishRequirement(
   requirement: string,
   platform: Platform | undefined,
 ): string {
@@ -1218,6 +1220,7 @@ export function generateMessage(
         briefContentSource(filmingRequirements),
         categoryId,
       ).untranslated,
+      campaignPlatform(filmingRequirements),
     ),
     scenario,
     scenarioReason: scenarioSelection.reason,
@@ -2258,6 +2261,7 @@ function buildChineseExplanation(
   variantLabel?: string,
   tier?: CreatorTier,
   untranslatedContentPoints: string[] = [],
+  platform?: Platform,
 ): string {
   const channelNote: Record<Channel, string> = {
     "TikTok DM": "TikTok DM 版本更短、更自然，适合快速提醒，不会显得强势。",
@@ -2297,7 +2301,7 @@ function buildChineseExplanation(
       "合作失败风险前的最后跟进，重点是让达人明确是否还能完成合作。",
     "Second Follow-up": "第二次跟进，重点是再次确认进度和明确发布时间。",
     "Creator Reply Follow-up":
-      "这个话术用于达人已经回复后继续推进沟通。系统根据达人回复内容和你填写的回复重点生成下一步回复。当前版本不调用外部 AI API，而是通过本地规则识别“发布时间、投流计划、让步、挂车提醒”等常见运营意图。如果填写了具体回复重点，话术不应只生成通用模板。",
+      "达人已回复后的继续推进，根据达人回复内容和你填写的回复重点，给出下一步回应。",
     "Light Follow-up": "轻量跟进，适合未命中特定阶段时确认当前合作进展。",
     "Re-engagement Outreach":
       "老达人再建联，重点是用已有合作关系降低沟通成本，直接邀请参与新一轮产品。",
@@ -2322,7 +2326,14 @@ function buildChineseExplanation(
       ? ` 注意：有 ${untranslatedContentPoints.length} 条「必须展示内容」无法翻译成英文（${untranslatedContentPoints.slice(0, 3).join("、")}），已用品类通用文案补位。建议在产品设置里改写成常见说法或直接写英文，否则达人收不到这几条要求。`
       : "";
 
-  return `这条消息用于「${scenarioNotes[scenario] ?? scenario}」场景。语气保持专业、冷静、直接，符合美国本地 TikTok Shop affiliate campaign management 的沟通方式。${channelNote[channel]}${referenceLinksNote}${variantNote}${tierNote}${untranslatedNote}`;
+  // Naming the platform's own commerce setup, not TikTok Shop's, so the
+  // explanation under an Instagram script stops describing a TikTok campaign.
+  const commerce = platformCommerceLabel(platform);
+  const toneNote = commerce
+    ? `语气保持专业、冷静、直接，符合美国本地 ${commerce} campaign management 的沟通方式。`
+    : "语气保持专业、冷静、直接，符合美国本地达人合作的沟通方式。";
+
+  return `这条消息用于「${scenarioNotes[scenario] ?? scenario}」场景。${toneNote}${channelNote[channel]}${referenceLinksNote}${variantNote}${tierNote}${untranslatedNote}`;
 }
 
 function removeChineseCharacters(value: string): string {

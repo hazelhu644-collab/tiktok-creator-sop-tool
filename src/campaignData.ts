@@ -54,7 +54,6 @@ const PRESET_REQUIREMENTS: Record<string, Partial<Campaign>> = {
       "每位达人 2 条视频",
       "每条视频 60 秒以上",
       "必须 tag 品牌账号",
-      "必须挂 TikTok Shop 产品链接",
     ],
     keyContentPoints: [
       "展示开雾",
@@ -64,12 +63,12 @@ const PRESET_REQUIREMENTS: Record<string, Partial<Campaign>> = {
     ],
     videoLength: "每条视频 60 秒以上",
     videoCount: "每位达人 2 条视频",
-    tagRequirement: "必须 tag 品牌账号；必须挂 TikTok Shop 产品链接",
+    tagRequirement: "必须 tag 品牌账号",
   },
   逗猫棒: {
     categoryId: "pet",
     sellingPoints: "弹性互动强，铃铛和羽毛/尾巴细节适合展示猫咪真实反应。",
-    requirements: ["每位达人 2 条视频", "必须挂 TikTok Shop 产品链接"],
+    requirements: ["每位达人 2 条视频"],
     keyContentPoints: [
       "展示猫咪真实互动",
       "展示逗猫棒弹性",
@@ -77,16 +76,12 @@ const PRESET_REQUIREMENTS: Record<string, Partial<Campaign>> = {
       "展示羽毛/尾巴细节",
     ],
     videoCount: "每位达人 2 条视频",
-    tagRequirement: "必须挂 TikTok Shop 产品链接",
+    tagRequirement: "",
   },
   宠物清洁手套: {
     categoryId: "pet",
     sellingPoints: "适合外出回家、饭后、日常清洁等前后对比场景。",
-    requirements: [
-      "每位达人 2 条视频",
-      "每条视频 40 秒以上",
-      "必须挂 TikTok Shop 产品链接",
-    ],
+    requirements: ["每位达人 2 条视频", "每条视频 40 秒以上"],
     keyContentPoints: [
       "展示清洁前后对比",
       "展示手套使用方式",
@@ -94,7 +89,7 @@ const PRESET_REQUIREMENTS: Record<string, Partial<Campaign>> = {
     ],
     videoLength: "每条视频 40 秒以上",
     videoCount: "每位达人 2 条视频",
-    tagRequirement: "必须挂 TikTok Shop 产品链接",
+    tagRequirement: "",
   },
 };
 
@@ -210,11 +205,16 @@ export function createCampaignFromName(
     if (fallbackValue && fallbackValue !== appDefault) return fallbackValue;
     return categoryValue || fallbackValue || appDefault;
   };
+  /**
+   * No product-link line here. A campaign created from this function has not
+   * been given a platform yet, and the message generator fills the requirement
+   * in from the platform once one is chosen. Baking TikTok Shop in was how an
+   * Instagram campaign started life already naming the wrong platform.
+   */
   const categoryRequirements = [
     category.defaultVideoCount,
     category.defaultVideoLength,
     "必须 tag 品牌账号",
-    "必须挂 TikTok Shop 产品链接",
   ].filter(Boolean);
   const requirements =
     preset.requirements ??
@@ -254,9 +254,7 @@ export function createCampaignFromName(
       category.defaultVideoLength,
     ),
     tagRequirement:
-      preset.tagRequirement ??
-      fallback.productLinkRequirement ??
-      "必须挂 TikTok Shop 产品链接",
+      preset.tagRequirement ?? fallback.productLinkRequirement ?? "",
     productLink: preset.productLink ?? "",
     referenceLinks: preset.referenceLinks ?? fallback.referenceLinks ?? [],
     defaultMessageSetting:
