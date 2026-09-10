@@ -316,7 +316,7 @@ export function CreatorDatabasePage({
                       />
                     </td>
                     <td>
-                      <input
+                      <select
                         aria-label="联系渠道"
                         value={entry.row.contactMethod}
                         onChange={(event) =>
@@ -326,7 +326,24 @@ export function CreatorDatabasePage({
                             event.target.value,
                           )
                         }
-                      />
+                      >
+                        {/* Keeps a channel the platform no longer allows
+                            visible instead of silently reassigning it. */}
+                        {!entry.channelOptions.includes(
+                          entry.row.contactMethod,
+                        ) && (
+                          <option value={entry.row.contactMethod}>
+                            {entry.row.contactMethod
+                              ? `${entry.row.contactMethod}（该平台不支持）`
+                              : "（未填渠道）"}
+                          </option>
+                        )}
+                        {entry.channelOptions.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td>
                       <select

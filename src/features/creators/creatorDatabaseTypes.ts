@@ -20,6 +20,12 @@ export type CreatorDatabaseRowView = {
    * no filming requirements behind it.
    */
   productOptions: string[];
+  /**
+   * Channels reachable on this row's campaign platform. Free text left an
+   * imported row saying "TikTok DM" long after its campaign moved to
+   * Instagram — a channel the generator will not send on.
+   */
+  channelOptions: string[];
   duplicate: {
     possibleDuplicate: boolean;
     multiSample: boolean;

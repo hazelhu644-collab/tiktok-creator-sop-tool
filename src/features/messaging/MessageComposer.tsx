@@ -34,6 +34,7 @@ export function MessageComposer({
     replyConcession,
     creatorTier,
     showNextCreatorPrompt,
+    videoProgressDraft,
     messageOutputRef,
   } = uiState;
   const variants = message?.variants ?? [];
@@ -77,18 +78,9 @@ export function MessageComposer({
               rows={3}
             />
           </label>
-          <div className="inline-actions deepseek-near-focus">
-            <button
-              type="button"
-              className="secondary"
-              onClick={actions.generateDeepSeekReply}
-              disabled={
-                loadingAction !== null || deepSeekUnavailableReason !== ""
-              }
-            >
-              根据上方重点生成英文回复
-            </button>
-          </div>
+          {/* The "生成英文回复" column owns that button. A second copy lived
+              here, wired to the same handler, under a label pointing at a
+              「重点」field that is in the other column. */}
           <div className="inline-actions">
             <button
               type="button"
@@ -410,7 +402,9 @@ export function MessageComposer({
                       type="button"
                       className="secondary"
                       onClick={actions.updateVideoProgressManually}
-                      disabled={historicalReadOnly}
+                      disabled={
+                        historicalReadOnly || videoProgressDraft !== null
+                      }
                     >
                       手动更新视频进度
                     </button>
@@ -431,6 +425,77 @@ export function MessageComposer({
                       合作失败
                     </button>
                   </div>
+                  {videoProgressDraft && (
+                    <div className="video-progress-form">
+                      <label>
+                        视频进度
+                        <input
+                          value={videoProgressDraft.progress}
+                          onChange={(event) =>
+                            actions.updateVideoProgressDraft(
+                              "progress",
+                              event.target.value,
+                            )
+                          }
+                          placeholder="0/2"
+                        />
+                      </label>
+                      <label>
+                        首条视频发布日期
+                        <input
+                          type="date"
+                          value={videoProgressDraft.firstDate}
+                          onChange={(event) =>
+                            actions.updateVideoProgressDraft(
+                              "firstDate",
+                              event.target.value,
+                            )
+                          }
+                        />
+                      </label>
+                      <label>
+                        最近视频发布日期
+                        <input
+                          type="date"
+                          value={videoProgressDraft.latestDate}
+                          onChange={(event) =>
+                            actions.updateVideoProgressDraft(
+                              "latestDate",
+                              event.target.value,
+                            )
+                          }
+                        />
+                      </label>
+                      <label className="video-progress-note">
+                        备注（可留空）
+                        <input
+                          value={videoProgressDraft.note}
+                          onChange={(event) =>
+                            actions.updateVideoProgressDraft(
+                              "note",
+                              event.target.value,
+                            )
+                          }
+                          placeholder="手动更新视频进度。"
+                        />
+                      </label>
+                      <div className="inline-actions">
+                        <button
+                          type="button"
+                          onClick={actions.submitVideoProgressDraft}
+                        >
+                          保存视频进度
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={actions.cancelVideoProgressDraft}
+                        >
+                          取消
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </details>
               </div>
               <div className="skip-today-control">
