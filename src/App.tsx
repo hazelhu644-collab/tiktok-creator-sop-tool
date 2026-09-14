@@ -124,6 +124,7 @@ import {
   type TeamPermissionId,
 } from "./team";
 import { TeamPage } from "./features/team/TeamPage";
+import { useCloudSync } from "./cloud/useCloudSync";
 import { AccountMenu } from "./features/account/AccountMenu";
 import { useAccountAccess } from "./features/access/accountContext";
 import type { TeamMemberView } from "./features/team/teamTypes";
@@ -1080,6 +1081,29 @@ function App() {
       ),
     [campaigns, rows, filmingRequirements],
   );
+  /**
+   * Cloud sync, when there is an account behind this session.
+   *
+   * Local-first: everything above and below still reads `localStorage`
+   * synchronously, and this runs beside it. The campaigns it carries are the
+   * merged ones, because that is what `saveCampaigns` writes — syncing the raw
+   * state would drop every campaign the importer detected.
+   */
+  const cloudSync = useCloudSync({
+    enabled: !demoMode && Boolean(accountAccess.profile),
+    userId: accountAccess.profile?.id ?? "",
+    email: accountAccess.profile?.email ?? "",
+    canOwnTeam: entitlement.plan === "team",
+    team,
+    rows,
+    campaigns: mergedCampaigns,
+    apply: (result) => {
+      if (result.team) setTeam(result.team);
+      if (result.rows) setRows(result.rows);
+      if (result.campaigns) setCampaigns(result.campaigns);
+    },
+  });
+
   const stores = useMemo(() => {
     const byId = new Map<string, string>();
     rows.forEach((row) => {
@@ -4936,6 +4960,8 @@ function App() {
           seats: seatUsage(team, entitlement.seats),
           canManageMembers,
           unassignedCount,
+          sync: cloudSync.status,
+          localCreatorCount: rows.length,
         }}
         uiState={{
           newMemberName,
@@ -4955,6 +4981,23 @@ function App() {
             setTeam((current) => renameTeamMember(current, memberId, name)),
           setCurrentMember: (memberId) =>
             setTeam((current) => setCurrentTeamMember(current, memberId)),
+          syncNow: cloudSync.syncNow,
+          uploadLocalAsStart: cloudSync.uploadLocal,
+          adoptCloudAsStart: () => {
+            // The only button in the app besides 清空当前数据 that can drop
+            // local creator records, so it says how many and waits for a yes.
+            if (
+              rows.length > 0 &&
+              !window.confirm(
+                `确定用团队云端的数据替换这台电脑上的 ${rows.length} 条达人记录吗？\n\n` +
+                  "本机这份会被覆盖，无法撤销。建议先导出 CSV 备份。",
+              )
+            ) {
+              return;
+            }
+            cloudSync.adoptCloud();
+          },
+          exportBackup: () => downloadCreatorRowsCsv(rows),
         }}
       />
     );

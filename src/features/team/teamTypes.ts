@@ -1,4 +1,5 @@
 import type { Entitlement } from "../../entitlement";
+import type { SyncStatus } from "../../cloud/cloudSync";
 import type { SeatUsage, TeamPermissionId, TeamRole } from "../../team";
 
 export type TeamMemberView = {
@@ -32,6 +33,10 @@ export type TeamData = {
   /** Whether the person at this browser may add, remove, and grant. */
   canManageMembers: boolean;
   unassignedCount: number;
+  /** Where cloud sync stands, and what it is waiting for. */
+  sync: SyncStatus;
+  /** How many creators this browser holds, for the first-run question. */
+  localCreatorCount: number;
 };
 
 export type TeamUiState = {
@@ -48,6 +53,11 @@ export type TeamActions = {
   togglePermission: (memberId: string, permission: TeamPermissionId) => void;
   renameMember: (memberId: string, name: string) => void;
   setCurrentMember: (memberId: string) => void;
+  syncNow: () => void;
+  /** First-run answers. Both are explicit and one-way — see `cloudSync.ts`. */
+  uploadLocalAsStart: () => void;
+  adoptCloudAsStart: () => void;
+  exportBackup: () => void;
 };
 
 export type TeamPageProps = {

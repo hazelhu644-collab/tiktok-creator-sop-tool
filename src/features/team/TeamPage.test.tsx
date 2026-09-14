@@ -41,6 +41,8 @@ function createProps(overrides: Partial<TeamPageProps> = {}): TeamPageProps {
       seats: { used: 2, limit: 5, remaining: 3, full: false },
       canManageMembers: true,
       unassignedCount: 4,
+      sync: { state: "off", message: "未开启云端同步" },
+      localCreatorCount: 12,
     },
     uiState: { newMemberName: "", newMemberEmail: "", error: "" },
     actions: {
@@ -51,6 +53,10 @@ function createProps(overrides: Partial<TeamPageProps> = {}): TeamPageProps {
       togglePermission: vi.fn(),
       renameMember: vi.fn(),
       setCurrentMember: vi.fn(),
+      syncNow: vi.fn(),
+      uploadLocalAsStart: vi.fn(),
+      adoptCloudAsStart: vi.fn(),
+      exportBackup: vi.fn(),
     },
     ...overrides,
   };
@@ -144,6 +150,98 @@ describe("TeamPage", () => {
 
     expect(screen.getByText(/个人套餐只有你自己一个席位/)).toBeVisible();
     expect(screen.getByRole("button", { name: "添加成员" })).toBeDisabled();
+  });
+
+  describe("the sync panel", () => {
+    it("says when syncing is not running, and offers nothing to press", () => {
+      render(<TeamPage {...createProps()} />);
+
+      expect(screen.getByText("未开启云端同步")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "立即同步" })).toBeNull();
+    });
+
+    it("shows the time of the last sync and can be run by hand", async () => {
+      const user = userEvent.setup();
+      const props = createProps();
+      props.data.sync = {
+        state: "synced",
+        message: "已同步",
+        syncedAt: "2026-09-14T04:03:00.000Z",
+      };
+      render(<TeamPage {...props} />);
+
+      expect(screen.getByText(/已同步 · /)).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "立即同步" }));
+      expect(props.actions.syncNow).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks rather than guesses on the first sync, and offers a backup first", async () => {
+      const user = userEvent.setup();
+      const props = createProps({
+        data: {
+          ...createProps().data,
+          sync: {
+            state: "needs-choice",
+            message: "这台电脑有 12 条达人，团队云端有 30 条。",
+          },
+        },
+      });
+      render(<TeamPage {...props} />);
+
+      expect(screen.getByText(/必须你来定/)).toBeVisible();
+      // Running a sync is not on offer while the question is open.
+      expect(screen.queryByRole("button", { name: "立即同步" })).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "先导出 CSV 备份" }));
+      expect(props.actions.exportBackup).toHaveBeenCalledTimes(1);
+
+      await user.click(
+        screen.getByRole("button", { name: "用本机数据作为团队起点" }),
+      );
+      expect(props.actions.uploadLocalAsStart).toHaveBeenCalledTimes(1);
+
+      await user.click(
+        screen.getByRole("button", { name: "用团队云端数据替换本机" }),
+      );
+      expect(props.actions.adoptCloudAsStart).toHaveBeenCalledTimes(1);
+    });
+
+    it("promises nothing was lost when the network is down", () => {
+      const props = createProps();
+      render(
+        <TeamPage
+          {...createProps({
+            data: {
+              ...props.data,
+              sync: { state: "offline", message: "连不上服务器" },
+            },
+          })}
+        />,
+      );
+
+      expect(screen.getByText(/网络恢复后会自动补传/)).toBeVisible();
+    });
+
+    it("says out loud when two people changed the same record", () => {
+      const props = createProps();
+      render(
+        <TeamPage
+          {...createProps({
+            data: {
+              ...props.data,
+              sync: {
+                state: "synced",
+                message: "已同步",
+                syncedAt: "2026-09-14T04:03:00.000Z",
+                conflicts: 2,
+              },
+            },
+          })}
+        />,
+      );
+
+      expect(screen.getByText(/有 2 条记录同时被两个人改过/)).toBeVisible();
+    });
   });
 
   it("hides every control from a member who may not manage the team", () => {
