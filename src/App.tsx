@@ -5097,8 +5097,11 @@ function App() {
           profile={accountAccess.profile}
           demoMode={demoMode}
           theme={theme}
+          sync={cloudSync.status}
           onThemeChange={setTheme}
           onSignedOut={accountAccess.recheck}
+          onSyncNow={cloudSync.syncNow}
+          onOpenTeam={() => goToModule("team")}
         />
       </aside>
       <main className="workspace">

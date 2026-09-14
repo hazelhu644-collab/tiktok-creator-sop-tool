@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { signOut, type AccountProfile } from "../../account";
 import { THEME_OPTIONS, type ThemePreference } from "../../theme";
+import type { SyncStatus } from "../../cloud/cloudSync";
 import { changePassword } from "./accountPassword";
 
 /**
@@ -17,19 +18,43 @@ import { changePassword } from "./accountPassword";
  * nothing to sign out of — so saying "卡密已激活" is the whole truth for them.
  * A demo visitor has no data at all. All three can change the theme, which is
  * why that sits above the divider.
+ *
+ * It also answers the question a person actually asks of an account corner —
+ * "is my work saved?" — because the alternative was opening the team page to
+ * find out. Only the answer lives here; the first-run choice stays on the team
+ * page, where there is room to explain what is being chosen between.
  */
+/** "12:03" rather than an ISO string, which nobody reads as a time. */
+function syncedAtLabel(syncedAt: string | undefined): string {
+  if (!syncedAt) return "";
+  const when = new Date(syncedAt);
+  if (Number.isNaN(when.getTime())) return "";
+  return when.toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function AccountMenu({
   profile,
   demoMode,
   theme,
+  sync,
   onThemeChange,
   onSignedOut,
+  onSyncNow,
+  onOpenTeam,
 }: {
   profile: AccountProfile | null;
   demoMode: boolean;
   theme: ThemePreference;
+  /** Where cloud sync stands, or "off" when it does not apply here. */
+  sync: SyncStatus;
   onThemeChange: (preference: ThemePreference) => void;
   onSignedOut: () => void;
+  onSyncNow: () => void;
+  /** Opens the team page, where the first-run choice is made. */
+  onOpenTeam: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -56,6 +81,22 @@ export function AccountMenu({
     };
   }, [open]);
 
+  /**
+   * States worth interrupting someone about. A dot is only ever the second
+   * signal — the popover says it in words, and the dot carries its own label
+   * for anyone who cannot see colour or does not use a screen.
+   */
+  const needsAttention =
+    sync.state === "offline" ||
+    sync.state === "error" ||
+    sync.state === "needs-choice";
+  const attentionLabel =
+    sync.state === "needs-choice"
+      ? "云端同步等你选择"
+      : sync.state === "offline"
+        ? "离线，改动还没上传"
+        : "同步出错";
+
   const label = demoMode ? "演示模式" : (profile?.email ?? "卡密用户");
   const sublabel = demoMode
     ? "示例数据，不会保存"
@@ -71,6 +112,35 @@ export function AccountMenu({
             <strong>{label}</strong>
             <small>{sublabel}</small>
           </div>
+
+          {sync.state !== "off" && (
+            <div className="account-section">
+              <p className="account-section-label">云端同步</p>
+              <p className="account-note muted">
+                {sync.state === "synced"
+                  ? `${sync.message}${syncedAtLabel(sync.syncedAt) ? ` · ${syncedAtLabel(sync.syncedAt)}` : ""}`
+                  : sync.message}
+              </p>
+              {sync.state === "needs-choice" ? (
+                <button
+                  type="button"
+                  className="account-action secondary"
+                  onClick={onOpenTeam}
+                >
+                  去团队协作页处理
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="account-action secondary"
+                  onClick={onSyncNow}
+                  disabled={sync.state === "syncing"}
+                >
+                  {sync.state === "syncing" ? "同步中…" : "立即同步"}
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="account-section">
             <p className="account-section-label">外观</p>
@@ -145,6 +215,13 @@ export function AccountMenu({
           <strong>{label}</strong>
           <small>{sublabel}</small>
         </span>
+        {needsAttention && (
+          <span
+            className="account-dot"
+            role="img"
+            aria-label={attentionLabel}
+          />
+        )}
       </button>
     </div>
   );
