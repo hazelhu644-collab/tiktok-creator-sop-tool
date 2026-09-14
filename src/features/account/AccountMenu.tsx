@@ -56,9 +56,7 @@ export function AccountMenu({
     };
   }, [open]);
 
-  const label = demoMode
-    ? "演示模式"
-    : (profile?.email ?? "卡密用户");
+  const label = demoMode ? "演示模式" : (profile?.email ?? "卡密用户");
   const sublabel = demoMode
     ? "示例数据，不会保存"
     : profile
@@ -76,7 +74,11 @@ export function AccountMenu({
 
           <div className="account-section">
             <p className="account-section-label">外观</p>
-            <div className="account-theme" role="radiogroup" aria-label="外观主题">
+            <div
+              className="account-theme"
+              role="radiogroup"
+              aria-label="外观主题"
+            >
               {THEME_OPTIONS.map((option) => (
                 <button
                   key={option.value}
