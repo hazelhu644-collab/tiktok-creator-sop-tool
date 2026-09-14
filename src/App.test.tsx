@@ -10,6 +10,14 @@ import {
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { CREATOR_ROWS_STORAGE_KEY, creatorRowsToCsv } from "./creatorData";
+import {
+  activeMembers,
+  addMember,
+  createDefaultTeam,
+  saveTeam,
+  toggleMemberPermission,
+  type Team,
+} from "./team";
 import { CAMPAIGNS_STORAGE_KEY } from "./campaignData";
 import type { CreatorRow } from "./types";
 
@@ -3993,5 +4001,180 @@ describe("P2 details from the deep pass", () => {
       screen.getByRole("button", { name: "产品演示" }),
     ).toBeInTheDocument();
     window.history.replaceState({}, "", "/");
+  });
+});
+
+describe("team collaboration", () => {
+  /**
+   * A boss and one employee, already saved, which is the state the assignment
+   * controls appear in. The seat limit is passed straight through, so this
+   * says nothing about which plan the app thinks it is on.
+   */
+  function seedTeam(employeeName = "小林"): {
+    team: Team;
+    ownerId: string;
+    employeeId: string;
+  } {
+    const outcome = addMember(
+      createDefaultTeam("老板"),
+      { name: employeeName },
+      5,
+    );
+    if (!outcome.ok) throw new Error(outcome.error);
+    const members = activeMembers(outcome.team);
+    saveTeam(outcome.team);
+    return {
+      team: outcome.team,
+      ownerId: members.find((member) => member.role === "owner")!.id,
+      employeeId: members.find((member) => member.role === "member")!.id,
+    };
+  }
+
+  it("keeps the database exactly as it was for someone working alone", async () => {
+    const user = userEvent.setup();
+    seedCreators([creatorRow({ id: "solo", username: "solo_creator" })]);
+    render(<App />);
+    await goTo(user, /达人数据库/);
+
+    const headers = within(screen.getByRole("table"))
+      .getAllByRole("columnheader")
+      .map((header) => header.textContent ?? "");
+    expect(headers).not.toContain("负责人");
+    expect(screen.queryByLabelText("负责人筛选")).toBeNull();
+    expect(screen.queryByLabelText("批量指派负责人")).toBeNull();
+  });
+
+  it("assigns a creator to a member and filters the database down to them", async () => {
+    const user = userEvent.setup();
+    const { employeeId } = seedTeam();
+    seedCreators([
+      creatorRow({ id: "a", username: "alpha_creator" }),
+      creatorRow({ id: "b", username: "beta_creator" }),
+    ]);
+    render(<App />);
+    await goTo(user, /达人数据库/);
+
+    await user.selectOptions(
+      screen.getByLabelText("负责人：alpha_creator"),
+      employeeId,
+    );
+    await user.selectOptions(screen.getByLabelText("负责人筛选"), employeeId);
+
+    expect(screen.getByDisplayValue("alpha_creator")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("beta_creator")).toBeNull();
+  });
+
+  it("hands a batch of creators over in one go", async () => {
+    const user = userEvent.setup();
+    const { employeeId } = seedTeam();
+    seedCreators([
+      creatorRow({ id: "a", username: "alpha_creator" }),
+      creatorRow({ id: "b", username: "beta_creator" }),
+    ]);
+    render(<App />);
+    await goTo(user, /达人数据库/);
+
+    await user.click(screen.getByLabelText("选择 alpha_creator"));
+    await user.click(screen.getByLabelText("选择 beta_creator"));
+    await user.selectOptions(
+      screen.getByLabelText("批量指派负责人"),
+      employeeId,
+    );
+    await user.click(screen.getByRole("button", { name: "批量指派" }));
+
+    expect(screen.getByText(/已把 2 位达人指派给 小林/)).toBeInTheDocument();
+    expect(screen.getByLabelText("负责人：alpha_creator")).toHaveValue(
+      employeeId,
+    );
+    expect(screen.getByLabelText("负责人：beta_creator")).toHaveValue(
+      employeeId,
+    );
+  });
+
+  it("shows a narrowed member only the creators assigned to them", async () => {
+    const user = userEvent.setup();
+    const { team, employeeId } = seedTeam();
+    // Take away 查看全部达人 and sit at that member's screen.
+    const narrowed = toggleMemberPermission(
+      team,
+      employeeId,
+      "view_all_creators",
+    );
+    saveTeam({ ...narrowed, currentMemberId: employeeId });
+    seedCreators([
+      creatorRow({
+        id: "mine",
+        username: "mine_creator",
+        assigneeId: employeeId,
+        assigneeName: "小林",
+      }),
+      creatorRow({ id: "theirs", username: "theirs_creator" }),
+    ]);
+    render(<App />);
+    await goTo(user, /达人数据库/);
+
+    expect(screen.getByDisplayValue("mine_creator")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("theirs_creator")).toBeNull();
+  });
+
+  it("hides the product settings from a member who may not change them", async () => {
+    const user = userEvent.setup();
+    const { team, employeeId } = seedTeam();
+    saveTeam({ ...team, currentMemberId: employeeId });
+    seedCreators([creatorRow({ id: "a", username: "alpha_creator" })]);
+    render(<App />);
+    await goTo(user, /设置/);
+
+    expect(
+      screen.getByText(/没有「修改产品项目设置」权限/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "清空当前数据" })).toBeNull();
+  });
+
+  it("records who sent the message in the creator's history", async () => {
+    const user = userEvent.setup();
+    const { team, employeeId } = seedTeam();
+    saveTeam({ ...team, currentMemberId: employeeId });
+    seedCreators([creatorRow({ id: "a", username: "alpha_creator" })]);
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "生成话术" }));
+    await user.click(screen.getByRole("button", { name: "标记为已发送" }));
+
+    const saved = JSON.parse(
+      window.localStorage.getItem(CREATOR_ROWS_STORAGE_KEY) ?? "[]",
+    ) as CreatorRow[];
+    const sent = saved[0].followUpHistory?.find(
+      (entry) => entry.action === "Message Sent",
+    );
+    expect(sent?.actorName).toBe("小林");
+    expect(sent?.actorId).toBe(employeeId);
+  });
+
+  it("adds a member on the team plan and counts the seat", async () => {
+    vi.stubEnv("VITE_DEFAULT_PLAN", "team");
+    const user = userEvent.setup();
+    render(<App />);
+    await goTo(user, /团队协作/);
+
+    expect(screen.getByText(/当前套餐：/)).toHaveTextContent("团队套餐");
+    await user.type(screen.getByLabelText("成员名字"), "小周");
+    await user.click(screen.getByRole("button", { name: "添加成员" }));
+
+    expect(screen.getByDisplayValue("小周")).toBeInTheDocument();
+    expect(screen.getByText(/席位 2 \/ 5/)).toBeVisible();
+    vi.unstubAllEnvs();
+  });
+
+  it("offers the upgrade rather than a broken form on the personal plan", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await goTo(user, /团队协作/);
+
+    expect(screen.getByText(/当前套餐：/)).toHaveTextContent(
+      "当前套餐：个人套餐，席位 1 / 1",
+    );
+    expect(screen.getByText(/个人套餐只有你自己一个席位/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "添加成员" })).toBeDisabled();
   });
 });

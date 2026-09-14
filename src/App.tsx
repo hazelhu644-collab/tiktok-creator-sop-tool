@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  applyAssignee,
   buildDuplicateImportSummary,
   clearSavedCreatorRows,
   copyCreatorBaseFields,
@@ -90,7 +91,40 @@ import { SettingsPage } from "./features/settings/SettingsPage";
 import { RoundReviewPage } from "./features/rounds/RoundReviewPage";
 import type { RoundSummary } from "./features/rounds/roundReviewTypes";
 import { exitDemoModeUrl, isDemoMode } from "./demoMode";
-import { accountAccessToken } from "./account";
+import {
+  accountAccessToken,
+  currentSession,
+  loadAccountEntitlement,
+} from "./account";
+import {
+  initialEntitlement,
+  PLAN_LABELS,
+  type Entitlement,
+} from "./entitlement";
+import {
+  ASSIGNEE_FILTER_ALL,
+  activeMembers,
+  addMember as addTeamMember,
+  canSeeAssignment,
+  currentMember,
+  hasPermission,
+  loadTeam,
+  matchMemberByName,
+  matchesAssigneeFilter,
+  memberById,
+  memberLabel,
+  removeMember as removeTeamMember,
+  renameMember as renameTeamMember,
+  saveTeam,
+  seatUsage,
+  setCurrentMember as setCurrentTeamMember,
+  toggleMemberPermission,
+  TEAM_PERMISSIONS,
+  type Team,
+  type TeamPermissionId,
+} from "./team";
+import { TeamPage } from "./features/team/TeamPage";
+import type { TeamMemberView } from "./features/team/teamTypes";
 import {
   campaignPlatform,
   channelsForPlatform,
@@ -152,6 +186,7 @@ type ModuleKey =
   | "rounds"
   | "review"
   | "ads"
+  | "team"
   | "settings";
 type Toast = { tone: "success" | "warning"; text: string } | null;
 type DeepSeekAction = "translate_creator_reply" | "generate_personalized_reply";
@@ -238,6 +273,7 @@ const navIcons: Record<ModuleKey, string> = {
   rounds: "⟳",
   review: "✓",
   ads: "◆",
+  team: "⚇",
   settings: "⚙",
 };
 
@@ -251,7 +287,7 @@ const navGroups: Array<{ label: string; keys: ModuleKey[] }> = [
   { label: "每日跟进", keys: ["dashboard", "followup"] },
   { label: "达人管理", keys: ["creators", "rounds", "samples"] },
   { label: "内容与投放", keys: ["templates", "review", "ads"] },
-  { label: "系统设置", keys: ["settings"] },
+  { label: "系统设置", keys: ["team", "settings"] },
 ];
 
 /**
@@ -272,6 +308,7 @@ const navItems: Array<{ key: ModuleKey; label: string; helper: string }> = [
   { key: "templates", label: "沟通话术模板", helper: "标准英文话术库" },
   { key: "review", label: "内容审核", helper: "视频验收清单" },
   { key: "ads", label: "投流素材库", helper: "可投流 UGC 素材" },
+  { key: "team", label: "团队协作", helper: "成员、权限与分工" },
   { key: "settings", label: "设置", helper: "数据与 SOP 默认值" },
 ];
 
@@ -891,6 +928,24 @@ function App() {
   const [rows, setRows] = useState<CreatorRow[]>(() =>
     markArrivedSamplesDelivered(loadCreatorRows()),
   );
+  /**
+   * The team and who this browser is acting as. Creator rows are still local,
+   * so this divides the work rather than sharing it — see `src/team.ts`.
+   */
+  const [team, setTeam] = useState<Team>(() => loadTeam());
+  /**
+   * Seats come from the plan. Everything sold so far is 个人套餐, so that is
+   * what this starts as and stays as until an account says otherwise.
+   */
+  const [entitlement, setEntitlement] = useState<Entitlement>(() =>
+    initialEntitlement(isDemoMode()),
+  );
+  const [newMemberName, setNewMemberName] = useState("");
+  const [newMemberEmail, setNewMemberEmail] = useState("");
+  const [teamError, setTeamError] = useState("");
+  /** Shared by the workbench and the database, like the archive toggle is. */
+  const [assigneeFilter, setAssigneeFilter] = useState(ASSIGNEE_FILTER_ALL);
+  const [bulkAssigneeId, setBulkAssigneeId] = useState("");
   const [activeModule, setActiveModule] = useState<ModuleKey>("dashboard");
   /**
    * Switching pages puts you at the top of the new one — see the effect below.
@@ -1182,19 +1237,52 @@ function App() {
       hasPriorCollaborationWith,
     ],
   );
+  const me = useMemo(() => currentMember(team), [team]);
+  /**
+   * Stamped onto every history entry a person causes, so a handover can say
+   * who sent what. The automatic sweeps — a sample marked delivered by date,
+   * say — deliberately carry no actor: nobody did those.
+   */
+  const actor = useMemo(() => ({ actorId: me.id, actorName: me.name }), [me]);
+  const teamMembers = useMemo(() => activeMembers(team), [team]);
+  const canFollowUp = hasPermission(me, "follow_up");
+  const canEditCreators = hasPermission(me, "edit_creators");
+  const canImportExport = hasPermission(me, "import_export");
+  const canArchiveCreators = hasPermission(me, "archive_creators");
+  const canManageCampaigns = hasPermission(me, "manage_campaigns");
+  const canManageMembers = hasPermission(me, "manage_members");
+  /**
+   * What the current member is allowed to see at all. Everything the screens
+   * derive hangs off this rather than off `rows`, so a member without
+   * 查看全部达人 cannot reach another person's creators through a filter, a
+   * search, or the round review. `rows` itself stays whole — it is what gets
+   * saved, exported, and duplicate-checked against.
+   */
+  const teamRows = useMemo(
+    () => rows.filter((row) => canSeeAssignment(me, row.assigneeId)),
+    [rows, me],
+  );
+  /** The 负责人 filter on top of that, which is a view and not a boundary. */
+  const assigneeScopedRows = useMemo(
+    () =>
+      teamRows.filter((row) =>
+        matchesAssigneeFilter(row.assigneeId, assigneeFilter, me.id),
+      ),
+    [teamRows, assigneeFilter, me.id],
+  );
   const scopedRows = useMemo(
     () =>
       selectedCampaign === "ALL"
-        ? rows.filter(
+        ? assigneeScopedRows.filter(
             (row) =>
               rowMatchesStore(row, selectedStore) &&
               (showArchivedProducts || !campaignForRow(row)?.archivedAt),
           )
-        : rows.filter((row) =>
+        : assigneeScopedRows.filter((row) =>
             activeCampaign ? rowMatchesCampaign(row, activeCampaign) : false,
           ),
     [
-      rows,
+      assigneeScopedRows,
       selectedStore,
       selectedCampaign,
       activeCampaign,
@@ -1457,6 +1545,30 @@ function App() {
   }
 
   useEffect(() => saveCreatorRows(rows), [rows]);
+  useEffect(() => saveTeam(team), [team]);
+  /**
+   * Ask the account which plan it is on, once.
+   *
+   * A license key carries no plan and a signed-out browser has no account, so
+   * both simply keep the personal entitlement this started with. A project
+   * whose `profiles` table predates the columns answers the same way — see
+   * `loadAccountEntitlement`.
+   */
+  useEffect(() => {
+    if (isDemoMode()) return;
+
+    let cancelled = false;
+    void (async () => {
+      const session = await currentSession();
+      if (!session || cancelled) return;
+      const loaded = await loadAccountEntitlement(session);
+      if (!cancelled) setEntitlement(loaded);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /**
    * Scroll position used to carry over between pages, so leaving the workbench
@@ -1744,6 +1856,26 @@ function App() {
     gmvFilter,
   ]);
 
+  /**
+   * What the 负责人 cell should say when the options cannot cover the row: a
+   * member who has since been removed, or a name that came in on a spreadsheet
+   * and matched nobody. Both read better than an empty cell that claims the
+   * creator is nobody's job.
+   */
+  const assigneeMissingLabelFor = useCallback(
+    (row: CreatorRow): string => {
+      if (row.assigneeId) {
+        if (teamMembers.some((member) => member.id === row.assigneeId)) {
+          return "";
+        }
+        return memberLabel(team, row.assigneeId, row.assigneeName ?? "");
+      }
+      const importedName = (row.assigneeName ?? "").trim();
+      return importedName ? `${importedName}（未匹配成员）` : "";
+    },
+    [team, teamMembers],
+  );
+
   const creatorDatabaseRows = useMemo<CreatorDatabaseRowView[]>(
     () =>
       filteredRows.map((entry) => {
@@ -1775,9 +1907,47 @@ function App() {
           channelOptions: channelsForPlatform(
             campaignPlatform(campaignForRow(entry.row)),
           ),
+          assigneeMissingLabel: assigneeMissingLabelFor(entry.row),
         };
       }),
-    [filteredRows, rows, mergedCampaigns, campaignForRow],
+    [
+      filteredRows,
+      rows,
+      mergedCampaigns,
+      campaignForRow,
+      assigneeMissingLabelFor,
+    ],
+  );
+
+  const memberOptions = useMemo(
+    () => teamMembers.map((member) => ({ id: member.id, name: member.name })),
+    [teamMembers],
+  );
+  const unassignedCount = useMemo(
+    () => teamRows.filter((row) => !row.assigneeId).length,
+    [teamRows],
+  );
+  const assignedCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    rows.forEach((row) => {
+      if (!row.assigneeId) return;
+      counts.set(row.assigneeId, (counts.get(row.assigneeId) ?? 0) + 1);
+    });
+    return counts;
+  }, [rows]);
+  const teamMemberViews = useMemo<TeamMemberView[]>(
+    () =>
+      teamMembers.map((member) => ({
+        id: member.id,
+        name: member.name,
+        email: member.email,
+        role: member.role,
+        roleLabel: member.role === "owner" ? "老板" : "员工",
+        isCurrent: member.id === me.id,
+        permissions: member.permissions,
+        assignedCount: assignedCounts.get(member.id) ?? 0,
+      })),
+    [teamMembers, me.id, assignedCounts],
   );
 
   const creatorStatusOptions: CreatorStatusOption[] = creatorStatuses.map(
@@ -2066,10 +2236,17 @@ function App() {
       // Imported creators join whichever round their product is currently on,
       // so a fresh CSV after 结束本轮 lands in the new round rather than
       // colliding with the closed one.
-      const parsedRowsWithRound = parsedRows.map((row) => ({
-        ...row,
-        round: currentRoundOf(campaignForRow(row)),
-      }));
+      // A spreadsheet's 负责人 column is a name; the board filters on an id.
+      // A name that matches nobody on the team keeps the text and stays
+      // unassigned, so an import never quietly drops who was written down.
+      const parsedRowsWithRound = parsedRows.map((row) => {
+        const matched = matchMemberByName(team, row.assigneeName);
+        return {
+          ...row,
+          round: currentRoundOf(campaignForRow(row)),
+          assigneeId: matched?.id ?? "",
+        };
+      });
       // What the parser understood, so a bad import can be diagnosed from the
       // screen instead of guessed at.
       const readNotes = [
@@ -2238,6 +2415,7 @@ function App() {
                   date: today,
                   action: "Archived",
                   note: "从达人数据库手动归档。",
+                  ...actor,
                 },
               ],
             }
@@ -2263,6 +2441,7 @@ function App() {
                   date: today,
                   action: "Restored",
                   note: "从达人数据库恢复到 active workflow。",
+                  ...actor,
                 },
               ],
             }
@@ -2270,6 +2449,89 @@ function App() {
       ),
     );
     setToast({ tone: "success", text: "达人合作已恢复到 active workflow。" });
+  }
+
+  function assignCreator(rowId: string, memberId: string) {
+    const member = memberId ? memberById(team, memberId) : null;
+    setRows((currentRows) =>
+      currentRows.map((row) =>
+        row.id === rowId
+          ? applyAssignee(
+              row,
+              member ? { id: member.id, name: member.name } : null,
+            )
+          : row,
+      ),
+    );
+  }
+
+  function handleBulkAssign() {
+    if (selectedIds.length === 0) return;
+    const member = bulkAssigneeId ? memberById(team, bulkAssigneeId) : null;
+    const ids = new Set(selectedIds);
+    setRows((currentRows) =>
+      currentRows.map((row) =>
+        ids.has(row.id)
+          ? applyAssignee(
+              row,
+              member ? { id: member.id, name: member.name } : null,
+            )
+          : row,
+      ),
+    );
+    setToast({
+      tone: "success",
+      text: member
+        ? `已把 ${selectedIds.length} 位达人指派给 ${member.name}。`
+        : `已取消 ${selectedIds.length} 位达人的负责人。`,
+    });
+  }
+
+  function handleAddMember() {
+    const outcome = addTeamMember(
+      team,
+      { name: newMemberName, email: newMemberEmail },
+      entitlement.seats,
+    );
+    if (!outcome.ok) {
+      setTeamError(outcome.error);
+      return;
+    }
+
+    setTeam(outcome.team);
+    setNewMemberName("");
+    setNewMemberEmail("");
+    setTeamError("");
+    setToast({ tone: "success", text: "已添加成员，请勾选他的权限。" });
+  }
+
+  function handleRemoveMember(memberId: string) {
+    const member = memberById(team, memberId);
+    if (
+      member &&
+      !window.confirm(
+        `确定移除「${member.name}」吗？\n\n` +
+          "他负责的达人会变回未指派，历史记录里他做过的跟进仍然保留。",
+      )
+    ) {
+      return;
+    }
+
+    const outcome = removeTeamMember(team, memberId);
+    if (!outcome.ok) {
+      setTeamError(outcome.error);
+      return;
+    }
+
+    setTeam(outcome.team);
+    setTeamError("");
+    // The rows keep the name for the record, but stop being anyone's job.
+    setRows((currentRows) =>
+      currentRows.map((row) =>
+        row.assigneeId === memberId ? { ...row, assigneeId: "" } : row,
+      ),
+    );
+    setToast({ tone: "success", text: "成员已移除，席位已释放。" });
   }
 
   function handleDashboardCardClick(card: (typeof dashboardCards)[number]) {
@@ -2321,9 +2583,13 @@ function App() {
   }
 
   function addCreatorDraft(draft: CreatorRow, copyBaseFrom?: CreatorRow) {
-    const newRow = copyBaseFrom
-      ? copyCreatorBaseFields(draft, copyBaseFrom)
-      : draft;
+    // Whoever adds a creator by hand owns them until someone says otherwise.
+    // Leaving them unassigned would hide them from the person who just typed
+    // them in, if that person cannot see everyone's creators.
+    const newRow = applyAssignee(
+      copyBaseFrom ? copyCreatorBaseFields(draft, copyBaseFrom) : draft,
+      { id: me.id, name: me.name },
+    );
     ensureCampaign(
       newRow.product,
       normalizeStoreId(newRow.storeId, newRow.storeName),
@@ -2562,6 +2828,15 @@ function App() {
 
   function handleGenerateMessage() {
     if (!selectedTask) return;
+    // The boundary a member can actually be stopped at, until the data is
+    // shared and the database can enforce this itself.
+    if (!canFollowUp) {
+      setToast({
+        tone: "warning",
+        text: "你的账号没有「跟进达人 / 生成话术」权限，请找老板开通。",
+      });
+      return;
+    }
     // Dropping the override reveals the derived local message, which is exactly
     // what this button used to assign.
     setMessageOverride(null);
@@ -2798,6 +3073,7 @@ function App() {
                   channel: selectedChannel,
                   scenario,
                   message: english,
+                  ...actor,
                 },
               ],
             }
@@ -2835,6 +3111,7 @@ function App() {
                   date: today,
                   action: "No Reply",
                   note: row.notes.trim() || "今日检查，达人未回复。",
+                  ...actor,
                 },
               ],
             }
@@ -2858,7 +3135,7 @@ function App() {
               nextFollowUpDate: addDays(1),
               followUpHistory: [
                 ...(row.followUpHistory ?? []),
-                { date: today, action: "Skipped Today", note },
+                { date: today, action: "Skipped Today", note, ...actor },
               ],
             }
           : row,
@@ -2915,6 +3192,7 @@ function App() {
               date: today,
               action: "Video Posted",
               note: `已记录达人发布 1 条视频，当前进度 ${nextPosted}/${selectedRequiredVideos}。`,
+              ...actor,
             },
           ],
         };
@@ -2978,6 +3256,7 @@ function App() {
               date: today,
               action: "Video Posted",
               note: note || `手动更新视频进度为 ${progress}。`,
+              ...actor,
             },
           ],
         };
@@ -3042,7 +3321,7 @@ function App() {
               nextFollowUpDate: addDays(1),
               followUpHistory: [
                 ...(row.followUpHistory ?? []),
-                { date: today, action: "Creator Replied", note },
+                { date: today, action: "Creator Replied", note, ...actor },
               ],
             }
           : row,
@@ -3256,6 +3535,7 @@ function App() {
           hasNextTask: Boolean(nextTask),
           channelOptions: channelsForPlatform(composerPlatform),
           messageComposerProps: dashboardMessageComposerProps,
+          memberOptions,
         }}
         uiState={{
           onlyCurrentCreator,
@@ -3264,6 +3544,7 @@ function App() {
           creatorSearchStatus,
           showArchivedCollaborations,
           urgency: followupUrgency,
+          assigneeFilter,
           showProcessedToday,
           selectedCreatorId: selectedTask?.id ?? "",
           channel,
@@ -3286,6 +3567,7 @@ function App() {
           locateCreator: handleLocateCreator,
           setShowArchivedCollaborations,
           setUrgency: setFollowupUrgency,
+          setAssigneeFilter,
           setShowProcessedToday,
           selectCreator: handleSelectCreator,
           setChannel,
@@ -3317,6 +3599,13 @@ function App() {
           archivedProductCount,
           archivedSearchMatchCount: archivedSearchMatches.length,
           defaultStoreName: DEFAULT_STORE_NAME,
+          memberOptions,
+          // Handing work out is the boss's job, and anyone who may edit
+          // creators can hand their own row to someone else.
+          canAssign: canManageMembers || canEditCreators,
+          canEditCreators,
+          canImportExport,
+          canArchiveCreators,
         }}
         uiState={{
           search,
@@ -3328,6 +3617,8 @@ function App() {
           selectedIds,
           showArchivedCollaborations,
           bulkStatus,
+          assigneeFilter,
+          bulkAssigneeId,
           fileName,
           importSummary,
           error,
@@ -3343,6 +3634,10 @@ function App() {
           setGmvFilter,
           setShowArchivedCollaborations,
           setBulkStatus: (value) => setBulkStatus(value as CreatorStatus),
+          setAssigneeFilter,
+          setBulkAssigneeId,
+          assignRow: assignCreator,
+          bulkAssign: handleBulkAssign,
           toggleSelected,
           toggleSelectAll: toggleAllFilteredCreators,
           updateRow,
@@ -4568,6 +4863,8 @@ function App() {
           generatedPrompt: generatedChatGptPrompt,
           promptCopyStatus,
           theme,
+          canManageCampaigns,
+          canClearData: canArchiveCreators,
         }}
         uiState={{
           promptHelperOpen: isPromptHelperOpen,
@@ -4620,6 +4917,46 @@ function App() {
     );
   }
 
+  function renderTeam() {
+    return (
+      <TeamPage
+        data={{
+          teamName: team.name,
+          members: teamMemberViews,
+          // The boss's own permissions are not a checklist — they are all of
+          // them — so 管理成员 never appears as a box anyone can tick.
+          assignablePermissions: TEAM_PERMISSIONS.filter(
+            (permission) => !permission.ownerOnly,
+          ).map(({ id, label, helper }) => ({ id, label, helper })),
+          entitlement,
+          planLabel: PLAN_LABELS[entitlement.plan],
+          seats: seatUsage(team, entitlement.seats),
+          canManageMembers,
+          unassignedCount,
+        }}
+        uiState={{
+          newMemberName,
+          newMemberEmail,
+          error: teamError,
+        }}
+        actions={{
+          setNewMemberName,
+          setNewMemberEmail,
+          addMember: handleAddMember,
+          removeMember: handleRemoveMember,
+          togglePermission: (memberId, permission: TeamPermissionId) =>
+            setTeam((current) =>
+              toggleMemberPermission(current, memberId, permission),
+            ),
+          renameMember: (memberId, name) =>
+            setTeam((current) => renameTeamMember(current, memberId, name)),
+          setCurrentMember: (memberId) =>
+            setTeam((current) => setCurrentTeamMember(current, memberId)),
+        }}
+      />
+    );
+  }
+
   function renderActiveModule() {
     if (activeModule === "dashboard") return renderDashboard();
     if (activeModule === "creators") return renderCreatorDatabase();
@@ -4629,6 +4966,7 @@ function App() {
     if (activeModule === "followup") return renderFollowup();
     if (activeModule === "review") return renderReview();
     if (activeModule === "ads") return renderAds();
+    if (activeModule === "team") return renderTeam();
     return renderSettings();
   }
 

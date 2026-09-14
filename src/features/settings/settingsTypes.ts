@@ -20,6 +20,13 @@ export type SettingsData = {
   generatedPrompt: string;
   promptCopyStatus: string;
   theme: ThemePreference;
+  /**
+   * Whether this member may change the product settings and clear the local
+   * data. The screens are hidden rather than disabled — a form of somebody
+   * else's commercial terms, greyed out, is just noise on their screen.
+   */
+  canManageCampaigns: boolean;
+  canClearData: boolean;
 };
 
 export type SettingsUiState = {

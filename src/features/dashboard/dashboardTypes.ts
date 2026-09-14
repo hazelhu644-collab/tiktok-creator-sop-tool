@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import type { Channel } from "../../types";
+import type { TeamMemberOption } from "../creators/creatorDatabaseTypes";
 import type { MessageComposerProps } from "../messaging/messageComposerTypes";
 
 export type WorkbenchFilterKey =
@@ -77,6 +78,8 @@ export type DashboardData = {
   hasNextTask: boolean;
   channelOptions: Channel[];
   messageComposerProps: MessageComposerProps | null;
+  /** Active team members, so the queue can be narrowed to one person's work. */
+  memberOptions: TeamMemberOption[];
 };
 
 export type DashboardUiState = {
@@ -86,6 +89,7 @@ export type DashboardUiState = {
   creatorSearchStatus: string;
   showArchivedCollaborations: boolean;
   urgency: DashboardUrgency;
+  assigneeFilter: string;
   showProcessedToday: boolean;
   selectedCreatorId: string;
   channel: Channel;
@@ -105,6 +109,7 @@ export type DashboardActions = {
   locateCreator: () => void;
   setShowArchivedCollaborations: (value: boolean) => void;
   setUrgency: (value: DashboardUrgency) => void;
+  setAssigneeFilter: (value: string) => void;
   setShowProcessedToday: (value: boolean) => void;
   selectCreator: (creatorId: string) => void;
   setChannel: (channel: Channel) => void;

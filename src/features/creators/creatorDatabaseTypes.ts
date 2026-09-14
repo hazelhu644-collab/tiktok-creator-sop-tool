@@ -31,6 +31,17 @@ export type CreatorDatabaseRowView = {
     multiSample: boolean;
     crossStoreCreator: boolean;
   };
+  /**
+   * What the 负责人 cell should say when the row points at somebody who is no
+   * longer on the team, or at a name that came off a spreadsheet and matched
+   * nobody. Empty when the current options already cover the row.
+   */
+  assigneeMissingLabel: string;
+};
+
+export type TeamMemberOption = {
+  id: string;
+  name: string;
 };
 
 export type PendingDuplicateView = {
@@ -46,6 +57,12 @@ export type CreatorDatabaseData = {
   archivedProductCount: number;
   archivedSearchMatchCount: number;
   defaultStoreName: string;
+  /** Active team members, for the 负责人 cell and the bulk assign control. */
+  memberOptions: TeamMemberOption[];
+  canAssign: boolean;
+  canEditCreators: boolean;
+  canImportExport: boolean;
+  canArchiveCreators: boolean;
 };
 
 export type CreatorDatabaseUiState = {
@@ -58,6 +75,8 @@ export type CreatorDatabaseUiState = {
   selectedIds: string[];
   showArchivedCollaborations: boolean;
   bulkStatus: string;
+  assigneeFilter: string;
+  bulkAssigneeId: string;
   fileName: string;
   importSummary: string;
   error: string;
@@ -73,6 +92,10 @@ export type CreatorDatabaseActions = {
   setGmvFilter: (value: string) => void;
   setShowArchivedCollaborations: (value: boolean) => void;
   setBulkStatus: (value: string) => void;
+  setAssigneeFilter: (value: string) => void;
+  setBulkAssigneeId: (value: string) => void;
+  assignRow: (rowId: string, memberId: string) => void;
+  bulkAssign: () => void;
   toggleSelected: (rowId: string) => void;
   toggleSelectAll: (checked: boolean) => void;
   updateRow: (

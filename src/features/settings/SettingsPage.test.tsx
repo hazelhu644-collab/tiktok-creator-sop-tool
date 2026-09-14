@@ -55,6 +55,8 @@ function createProps(
       generatedPrompt: "",
       promptCopyStatus: "",
       theme: "system" as const,
+      canManageCampaigns: true,
+      canClearData: true,
     },
     uiState: {
       promptHelperOpen: false,
