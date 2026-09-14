@@ -1,7 +1,9 @@
 -- 团队云端同步：建表、行级安全、席位限制
 --
--- 在 Supabase → SQL Editor 里整段粘贴执行，只需要跑一次。
--- 跑之前先确认「一点六」那段 profiles 的 plan / seats 两列已经加好了。
+-- 第 2 段（共 2 段）。在 Supabase → SQL Editor 里整段粘贴执行。
+--
+-- 先跑同目录下的 profiles-plan.sql，再跑这个。顺序不能反：下面的席位触发器
+-- 要读 profiles.plan 和 profiles.seats，那两列不存在时这段会报错。
 --
 -- 这段 SQL 做三件事：
 --   1. 建 teams / team_members / creators / campaigns 四张表
