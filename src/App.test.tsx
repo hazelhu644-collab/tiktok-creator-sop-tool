@@ -4178,3 +4178,43 @@ describe("team collaboration", () => {
     expect(screen.getByRole("button", { name: "添加成员" })).toBeDisabled();
   });
 });
+
+describe("the account corner", () => {
+  it("sits in the sidebar and opens on click", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Rendered without the gate's provider, which is what a license-key
+    // session looks like: unlocked, but no account behind it.
+    const trigger = screen.getByRole("button", { name: /卡密用户/ });
+    expect(
+      trigger.closest("aside.sidebar"),
+      "the corner belongs to the sidebar, not the page",
+    ).not.toBeNull();
+
+    await user.click(trigger);
+    expect(screen.getByRole("dialog", { name: "账号" })).toBeVisible();
+    expect(screen.getByText(/没有绑定账号/)).toBeVisible();
+  });
+
+  it("changes the theme from the corner and remembers it", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: /卡密用户/ }));
+    await user.click(screen.getByRole("radio", { name: "深色" }));
+
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(
+      window.localStorage.getItem("tiktok-creator-sop-tool.theme.v1"),
+    ).toBe("dark");
+  });
+
+  it("no longer offers 外观 on the settings page", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await goTo(user, /设置/);
+
+    expect(screen.queryByRole("heading", { name: "外观" })).toBeNull();
+  });
+});

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsPage } from "./SettingsPage";
@@ -54,7 +54,6 @@ function createProps(
       },
       generatedPrompt: "",
       promptCopyStatus: "",
-      theme: "system" as const,
       canManageCampaigns: true,
       canClearData: true,
     },
@@ -76,7 +75,6 @@ function createProps(
       generatePrompt: vi.fn(),
       copyPrompt: vi.fn(),
       clearLocalCreatorData: vi.fn(),
-      setTheme: vi.fn(),
     },
   };
 
@@ -188,34 +186,11 @@ describe("SettingsPage", () => {
     await user.click(screen.getByRole("button", { name: "清空当前数据" }));
     expect(props.actions.clearLocalCreatorData).toHaveBeenCalledTimes(1);
   });
-});
 
-describe("appearance", () => {
-  it("offers the three theme choices and marks the current one", () => {
-    const props = createProps({
-      data: { ...createProps().data, theme: "dark" },
-    });
-    render(<SettingsPage {...props} />);
+  it("leaves 外观 to the account corner, so there is one place to change it", () => {
+    render(<SettingsPage {...createProps()} />);
 
-    const group = screen.getByRole("radiogroup", { name: "外观主题" });
-    expect(
-      within(group)
-        .getAllByRole("radio")
-        .map((r) => r.textContent),
-    ).toHaveLength(3);
-    expect(within(group).getByRole("radio", { name: /深色/ })).toBeChecked();
-    expect(
-      within(group).getByRole("radio", { name: /跟随系统/ }),
-    ).not.toBeChecked();
-  });
-
-  it("reports the chosen theme", async () => {
-    const user = userEvent.setup();
-    const props = createProps();
-    render(<SettingsPage {...props} />);
-
-    await user.click(screen.getByRole("radio", { name: /深色/ }));
-
-    expect(props.actions.setTheme).toHaveBeenCalledWith("dark");
+    expect(screen.queryByRole("heading", { name: "外观" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "外观主题" })).toBeNull();
   });
 });

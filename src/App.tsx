@@ -124,6 +124,8 @@ import {
   type TeamPermissionId,
 } from "./team";
 import { TeamPage } from "./features/team/TeamPage";
+import { AccountMenu } from "./features/account/AccountMenu";
+import { useAccountAccess } from "./features/access/accountContext";
 import type { TeamMemberView } from "./features/team/teamTypes";
 import {
   campaignPlatform,
@@ -924,6 +926,7 @@ function buildTemplateMessages(
 }
 
 function App() {
+  const accountAccess = useAccountAccess();
   const [demoMode] = useState(isDemoMode);
   const [rows, setRows] = useState<CreatorRow[]>(() =>
     markArrivedSamplesDelivered(loadCreatorRows()),
@@ -965,6 +968,12 @@ function App() {
    * and this only keeps the picker in step with it.
    */
   const [theme, setThemeState] = useState<ThemePreference>(loadThemePreference);
+  /** The one place the preference is written; the account corner calls it. */
+  const setTheme = useCallback((preference: ThemePreference) => {
+    setThemeState(preference);
+    saveThemePreference(preference);
+    applyThemePreference(preference);
+  }, []);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<Toast>(null);
   const [importSummary, setImportSummary] = useState("");
@@ -4862,7 +4871,6 @@ function App() {
           },
           generatedPrompt: generatedChatGptPrompt,
           promptCopyStatus,
-          theme,
           canManageCampaigns,
           canClearData: canArchiveCreators,
         }}
@@ -4887,11 +4895,6 @@ function App() {
             void copyText(generatedChatGptPrompt, "已复制提示词。").then(() =>
               setPromptCopyStatus("已复制提示词。"),
             ),
-          setTheme: (preference) => {
-            setThemeState(preference);
-            saveThemePreference(preference);
-            applyThemePreference(preference);
-          },
           clearLocalCreatorData: () => {
             /**
              * The one irreversible action in the app, and the only one that
@@ -5044,6 +5047,16 @@ function App() {
             </div>
           ))}
         </nav>
+        {/* Who this browser is signed in as, and the two settings that belong
+            to the person rather than to a campaign. Bottom-left, under the
+            nav, where an account corner is looked for. */}
+        <AccountMenu
+          profile={accountAccess.profile}
+          demoMode={demoMode}
+          theme={theme}
+          onThemeChange={setTheme}
+          onSignedOut={accountAccess.recheck}
+        />
       </aside>
       <main className="workspace">
         {demoMode && (
