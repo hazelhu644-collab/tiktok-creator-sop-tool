@@ -1,8 +1,10 @@
 import { useState } from "react";
 
 import {
+  completePasswordReset,
   describeAuthError,
   registerAccount,
+  requestPasswordReset,
   signIn,
   signOut,
   type AccountProfile,
@@ -19,7 +21,7 @@ import { licenseSalesInfo } from "../../licenseSalesInfo";
  * difference between a buyer who waits and one who thinks the site is broken.
  */
 
-type Mode = "sign-in" | "register";
+type Mode = "sign-in" | "register" | "forgot";
 
 export function AccountPanel({ onSignedIn }: { onSignedIn: () => void }) {
   const [mode, setMode] = useState<Mode>("sign-in");
@@ -40,12 +42,25 @@ export function AccountPanel({ onSignedIn }: { onSignedIn: () => void }) {
     const result =
       mode === "register"
         ? await registerAccount(email, password)
-        : await signIn(email, password);
+        : mode === "forgot"
+          ? await requestPasswordReset(email)
+          : await signIn(email, password);
 
     setBusy(false);
 
     if (!result.ok) {
       setError(result.error);
+      return;
+    }
+
+    if (mode === "forgot") {
+      // Deliberately the same message whether or not the address is
+      // registered: the reset form must not become a way to find out who has
+      // an account here.
+      setNotice(
+        `如果 ${email.trim()} 注册过，重置链接已经发过去了。请查收邮件（也看一下垃圾邮件），链接一小时内有效。`,
+      );
+      setMode("sign-in");
       return;
     }
 
@@ -90,6 +105,12 @@ export function AccountPanel({ onSignedIn }: { onSignedIn: () => void }) {
         </button>
       </div>
 
+      {mode === "forgot" && (
+        <p className="muted">
+          填注册用的邮箱，我们发一封重置链接过去。密码重置不影响开通状态。
+        </p>
+      )}
+
       <form onSubmit={submit}>
         <label>
           邮箱
@@ -101,25 +122,59 @@ export function AccountPanel({ onSignedIn }: { onSignedIn: () => void }) {
             required
           />
         </label>
-        <label>
-          密码
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete={
-              mode === "register" ? "new-password" : "current-password"
-            }
-            required
-          />
-        </label>
+        {mode !== "forgot" && (
+          <label>
+            密码
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete={
+                mode === "register" ? "new-password" : "current-password"
+              }
+              required
+            />
+          </label>
+        )}
         {mode === "register" && (
           <p className="muted">至少 6 位。注册后需要我开通才能使用。</p>
         )}
         <button type="submit" disabled={busy}>
-          {busy ? "处理中…" : mode === "register" ? "注册" : "登录"}
+          {busy
+            ? "处理中…"
+            : mode === "register"
+              ? "注册"
+              : mode === "forgot"
+                ? "发送重置链接"
+                : "登录"}
         </button>
       </form>
+
+      {mode === "sign-in" && (
+        <button
+          type="button"
+          className="link-button access-forgot"
+          onClick={() => {
+            setMode("forgot");
+            setError("");
+            setNotice("");
+          }}
+        >
+          忘记密码？
+        </button>
+      )}
+      {mode === "forgot" && (
+        <button
+          type="button"
+          className="link-button access-forgot"
+          onClick={() => {
+            setMode("sign-in");
+            setError("");
+          }}
+        >
+          返回登录
+        </button>
+      )}
 
       {error && (
         <p className="error" role="alert">
@@ -127,6 +182,120 @@ export function AccountPanel({ onSignedIn }: { onSignedIn: () => void }) {
         </p>
       )}
       {notice && <p className="access-notice">{notice}</p>}
+    </div>
+  );
+}
+
+/**
+ * Where a reset link lands: set a new password, then sign in with it.
+ *
+ * Nothing else is reachable from here. The session behind this screen was
+ * created by clicking a link in an email, which proves the person can read
+ * that inbox and nothing more — so the only thing it can do is change the
+ * password, and it ends the moment that happens.
+ */
+export function ResetPasswordPage({
+  onDone,
+  onCancel,
+  linkError,
+}: {
+  onDone: (notice: string) => void;
+  onCancel: () => void;
+  /** Set when the link itself was bad, e.g. expired. No form in that case. */
+  linkError: string;
+}) {
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+
+    if (password !== confirmation) {
+      setError("两次输入的密码不一样，请检查一下。");
+      return;
+    }
+    if (password.length < 6) {
+      setError("密码太短了，至少需要 6 位。");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    const result = await completePasswordReset(password);
+    setBusy(false);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    onDone("密码已经改好了，请用新密码登录。");
+  }
+
+  return (
+    <div className="paywall">
+      <section className="paywall-card paywall-card-narrow">
+        <p className="eyebrow">Hazel 达人营销</p>
+        <h1>设置新密码</h1>
+
+        {linkError ? (
+          <>
+            <p className="error" role="alert">
+              {linkError}
+            </p>
+            <button type="button" onClick={onCancel}>
+              返回登录，重新发一封
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="muted">
+              设置好之后需要用新密码登录一次。开通状态不受影响，之前已经开通的账号还是开通的。
+            </p>
+            <form onSubmit={submit} className="access-account">
+              <label>
+                新密码
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="new-password"
+                  required
+                />
+              </label>
+              <label>
+                再输一次
+                <input
+                  type="password"
+                  value={confirmation}
+                  onChange={(event) => setConfirmation(event.target.value)}
+                  autoComplete="new-password"
+                  required
+                />
+              </label>
+              <p className="muted">至少 6 位。</p>
+              <button type="submit" disabled={busy}>
+                {busy ? "保存中…" : "保存新密码"}
+              </button>
+            </form>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              className="link-button access-forgot"
+              onClick={onCancel}
+            >
+              取消，返回登录
+            </button>
+          </>
+        )}
+      </section>
     </div>
   );
 }

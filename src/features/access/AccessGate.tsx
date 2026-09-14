@@ -3,8 +3,11 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   accountStateFor,
   accountsConfigured,
+  clearRecoveryLinkFromUrl,
   currentSession,
   loadProfile,
+  recoveryLinkFromLocation,
+  startRecoverySession,
   type AccountProfile,
 } from "../../account";
 import { isDemoMode } from "../../demoMode";
@@ -21,7 +24,11 @@ import {
   LICENSE_INCLUDED_FEATURES,
   licenseSalesInfo,
 } from "../../licenseSalesInfo";
-import { AccountPanel, PendingApprovalPage } from "./accountViews";
+import {
+  AccountPanel,
+  PendingApprovalPage,
+  ResetPasswordPage,
+} from "./accountViews";
 
 /**
  * The paywall. Everything behind it is the paid app; in front of it is the
@@ -40,18 +47,60 @@ import { AccountPanel, PendingApprovalPage } from "./accountViews";
  *   could not be verified there. See `isLicenseGateActive`.
  */
 
-type GateStatus = "checking" | "locked" | "pending" | "unlocked";
+type GateStatus = "checking" | "locked" | "pending" | "unlocked" | "recovering";
 
 const DEMO_URL = "?demo=1";
 
 export function AccessGate({ children }: { children: ReactNode }) {
   const [demoMode] = useState(isDemoMode);
-  const [status, setStatus] = useState<GateStatus>(() =>
-    demoMode || !isLicenseGateActive() ? "unlocked" : "checking",
+  /**
+   * Read once, before anything else looks at the URL.
+   *
+   * A reset link has to outrank every other way in — including a saved license
+   * key and a still-valid session, both of which would otherwise open the app
+   * and leave the person who came to change their password staring at a
+   * dashboard with no way to do it.
+   */
+  const [recoveryLink] = useState(() =>
+    demoMode ? null : recoveryLinkFromLocation(),
+  );
+  const [status, setStatus] = useState<GateStatus>(() => {
+    if (recoveryLink) return "recovering";
+    return demoMode || !isLicenseGateActive() ? "unlocked" : "checking";
+  });
+  const [recoveryError, setRecoveryError] = useState(
+    recoveryLink?.kind === "error" ? recoveryLink.error : "",
   );
   const [activation, setActivation] = useState<LicenseActivation | null>(null);
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [notice, setNotice] = useState("");
+  /**
+   * Kept apart from `notice`, which belongs to the license-key form and is
+   * rendered inside a <details> that is collapsed whenever accounts are on.
+   * "密码已经改好了" has to be the first thing on the page, not the first thing
+   * behind a disclosure triangle.
+   */
+  const [accountNotice, setAccountNotice] = useState("");
+
+  // Turn the link into the one session that may set a password, and take the
+  // tokens out of the address bar either way — they are credentials, and they
+  // should not survive in history or a shared screenshot.
+  useEffect(() => {
+    if (!recoveryLink) return;
+
+    let cancelled = false;
+    void (async () => {
+      if (recoveryLink.kind !== "error") {
+        const outcome = await startRecoverySession(recoveryLink);
+        if (!cancelled && !outcome.ok) setRecoveryError(outcome.error);
+      }
+      clearRecoveryLinkFromUrl();
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [recoveryLink]);
 
   // A license key is checked first because it answers from `localStorage`
   // without a round trip. Only when there is none is the account path worth
@@ -129,6 +178,22 @@ export function AccessGate({ children }: { children: ReactNode }) {
     setStatus("checking");
   }, []);
 
+  if (status === "recovering") {
+    return (
+      <ResetPasswordPage
+        linkError={recoveryError}
+        onDone={(message) => {
+          setAccountNotice(message);
+          setStatus("checking");
+        }}
+        onCancel={() => {
+          setRecoveryError("");
+          setStatus("checking");
+        }}
+      />
+    );
+  }
+
   if (status === "checking") return null;
   if (status === "unlocked") return <>{children}</>;
 
@@ -145,6 +210,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
   return (
     <PurchasePage
       notice={notice}
+      accountNotice={accountNotice}
       onActivated={handleActivated}
       onSignedIn={recheck}
     />
@@ -153,10 +219,12 @@ export function AccessGate({ children }: { children: ReactNode }) {
 
 function PurchasePage({
   notice,
+  accountNotice,
   onActivated,
   onSignedIn,
 }: {
   notice: string;
+  accountNotice: string;
   onActivated: (activation: LicenseActivation) => void;
   onSignedIn: () => void;
 }) {
@@ -192,6 +260,12 @@ function PurchasePage({
         <p className="muted">
           没有月费，没有续费。注册账号，付款后我给你开通，之后永久可用。
         </p>
+
+        {accountNotice && (
+          <p className="access-notice" role="status">
+            {accountNotice}
+          </p>
+        )}
 
         <ul className="paywall-features">
           {LICENSE_INCLUDED_FEATURES.map((feature) => (

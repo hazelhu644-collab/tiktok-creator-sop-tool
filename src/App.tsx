@@ -102,6 +102,12 @@ import {
   resolveChannelForPlatform,
 } from "./platforms";
 import { activeLicenseKey } from "./license";
+import {
+  applyThemePreference,
+  loadThemePreference,
+  saveThemePreference,
+  type ThemePreference,
+} from "./theme";
 import { licenseSalesInfo } from "./licenseSalesInfo";
 import type { SettingsPromptHelperField } from "./features/settings/settingsTypes";
 import type {
@@ -897,6 +903,13 @@ function App() {
   const [adsHookFilter, setAdsHookFilter] = useState("");
   const [videoProgressDraft, setVideoProgressDraft] =
     useState<VideoProgressDraft | null>(null);
+  /**
+   * Light/dark is the one setting that is about this browser rather than the
+   * business, so it lives beside the app rather than in campaign data. The
+   * attribute is already on <html> by the time React mounts — see main.tsx —
+   * and this only keeps the picker in step with it.
+   */
+  const [theme, setThemeState] = useState<ThemePreference>(loadThemePreference);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<Toast>(null);
   const [importSummary, setImportSummary] = useState("");
@@ -4554,6 +4567,7 @@ function App() {
           },
           generatedPrompt: generatedChatGptPrompt,
           promptCopyStatus,
+          theme,
         }}
         uiState={{
           promptHelperOpen: isPromptHelperOpen,
@@ -4576,6 +4590,11 @@ function App() {
             void copyText(generatedChatGptPrompt, "已复制提示词。").then(() =>
               setPromptCopyStatus("已复制提示词。"),
             ),
+          setTheme: (preference) => {
+            setThemeState(preference);
+            saveThemePreference(preference);
+            applyThemePreference(preference);
+          },
           clearLocalCreatorData: () => {
             /**
              * The one irreversible action in the app, and the only one that

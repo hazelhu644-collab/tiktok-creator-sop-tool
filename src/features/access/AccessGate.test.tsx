@@ -13,15 +13,23 @@ import {
 import { issueLicenseKey } from "../../../api/license-core";
 import { TEST_LICENSE_SECRET } from "../../licenseTestSupport";
 
-const { gateActive, demoMode, accountsOn, session, profile } = vi.hoisted(
-  () => ({
-    gateActive: vi.fn(() => true),
-    demoMode: vi.fn(() => false),
-    accountsOn: vi.fn(() => false),
-    session: vi.fn(async () => null as unknown),
-    profile: vi.fn(async () => null as unknown),
-  }),
-);
+const {
+  gateActive,
+  demoMode,
+  accountsOn,
+  session,
+  profile,
+  startRecovery,
+  completeReset,
+} = vi.hoisted(() => ({
+  gateActive: vi.fn(() => true),
+  demoMode: vi.fn(() => false),
+  accountsOn: vi.fn(() => false),
+  session: vi.fn(async () => null as unknown),
+  profile: vi.fn(async () => null as unknown),
+  startRecovery: vi.fn(async () => ({ ok: true })),
+  completeReset: vi.fn(async () => ({ ok: true })),
+}));
 
 vi.mock("../../license", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../license")>()),
@@ -38,6 +46,10 @@ vi.mock("../../account", async (importOriginal) => ({
   accountsConfigured: accountsOn,
   currentSession: session,
   loadProfile: profile,
+  // The link parser is the real one — the point of these tests is that a real
+  // URL reaches the reset screen. Only the network calls are stubbed.
+  startRecoverySession: startRecovery,
+  completePasswordReset: completeReset,
 }));
 
 const VALID_KEY = issueLicenseKey(TEST_LICENSE_SECRET);
@@ -73,6 +85,9 @@ beforeEach(() => {
   accountsOn.mockReturnValue(false);
   session.mockResolvedValue(null);
   profile.mockResolvedValue(null);
+  startRecovery.mockResolvedValue({ ok: true });
+  completeReset.mockResolvedValue({ ok: true });
+  window.history.replaceState({}, "", "/");
 });
 
 /** A signed-in Supabase session, as far as the gate cares. */
@@ -303,5 +318,99 @@ describe("AccessGate", () => {
 
     expect(await screen.findByText("付费内容")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("password reset links", () => {
+  /** Arrive the way a reset email sends you: same page, tokens attached. */
+  function arriveFromResetEmail(url: string) {
+    window.history.replaceState({}, "", url);
+  }
+
+  it("shows the reset form instead of the app, even with a valid license key", async () => {
+    // The dangerous case: a key in localStorage would otherwise open the app
+    // and strand someone who came here specifically to change their password.
+    saveActivation(storedActivation());
+    arriveFromResetEmail("/#access_token=abc&refresh_token=def&type=recovery");
+
+    renderGate();
+
+    expect(
+      await screen.findByRole("heading", { name: "设置新密码" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("付费内容")).not.toBeInTheDocument();
+  });
+
+  it("takes the tokens out of the address bar once they are used", async () => {
+    arriveFromResetEmail("/#access_token=abc&refresh_token=def&type=recovery");
+
+    renderGate();
+    await screen.findByRole("heading", { name: "设置新密码" });
+
+    await waitFor(() => expect(window.location.hash).toBe(""));
+    expect(startRecovery).toHaveBeenCalled();
+  });
+
+  it("explains an expired link and offers a way to get another", async () => {
+    arriveFromResetEmail(
+      "/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",
+    );
+
+    renderGate();
+
+    expect(
+      await screen.findByText(
+        "这个重置链接已经过期了（链接一小时内有效）。请重新发一封。",
+      ),
+    ).toBeInTheDocument();
+    // No form to fill in when there is nothing to fill it against.
+    expect(screen.queryByLabelText("新密码")).not.toBeInTheDocument();
+    expect(startRecovery).not.toHaveBeenCalled();
+  });
+
+  it("will not save two passwords that do not match", async () => {
+    const user = userEvent.setup();
+    arriveFromResetEmail("/#access_token=abc&refresh_token=def&type=recovery");
+
+    renderGate();
+    await screen.findByRole("heading", { name: "设置新密码" });
+
+    await user.type(screen.getByLabelText("新密码"), "correct-horse");
+    await user.type(screen.getByLabelText("再输一次"), "correct-hoarse");
+    await user.click(screen.getByRole("button", { name: "保存新密码" }));
+
+    expect(
+      screen.getByText("两次输入的密码不一样，请检查一下。"),
+    ).toBeInTheDocument();
+    expect(completeReset).not.toHaveBeenCalled();
+  });
+
+  it("sends you back to sign in with the new password, and says so up front", async () => {
+    const user = userEvent.setup();
+    accountsOn.mockReturnValue(true);
+    arriveFromResetEmail("/#access_token=abc&refresh_token=def&type=recovery");
+
+    renderGate();
+    await screen.findByRole("heading", { name: "设置新密码" });
+
+    await user.type(screen.getByLabelText("新密码"), "correct-horse");
+    await user.type(screen.getByLabelText("再输一次"), "correct-horse");
+    await user.click(screen.getByRole("button", { name: "保存新密码" }));
+
+    expect(completeReset).toHaveBeenCalledWith("correct-horse");
+    // Visible on the page itself, not tucked inside the collapsed key form.
+    expect(
+      await screen.findByText("密码已经改好了，请用新密码登录。"),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves an ordinary visit alone", async () => {
+    saveActivation(storedActivation());
+    arriveFromResetEmail("/");
+
+    renderGate();
+
+    expect(await screen.findByText("付费内容")).toBeInTheDocument();
+    expect(startRecovery).not.toHaveBeenCalled();
   });
 });
