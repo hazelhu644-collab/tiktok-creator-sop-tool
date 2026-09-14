@@ -3,7 +3,6 @@ import type {
   SettingsPageProps,
   SettingsPromptHelperField,
 } from "./settingsTypes";
-import { THEME_OPTIONS } from "../../theme";
 
 export function SettingsPage({ data, uiState, actions }: SettingsPageProps) {
   const { campaignSettingsProps, generatedPrompt, promptCopyStatus } = data;
@@ -109,35 +108,6 @@ export function SettingsPage({ data, uiState, actions }: SettingsPageProps) {
           )}
         </section>
       )}
-      <section className="panel">
-        <div className="section-heading">
-          <div>
-            <h2>外观</h2>
-            <p className="muted">
-              深浅色只影响这台电脑上的显示，不改任何达人数据。
-            </p>
-          </div>
-        </div>
-        <div className="theme-options" role="radiogroup" aria-label="外观主题">
-          {THEME_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={data.theme === option.value}
-              className={
-                data.theme === option.value
-                  ? "theme-option active"
-                  : "theme-option secondary"
-              }
-              onClick={() => actions.setTheme(option.value)}
-            >
-              <strong>{option.label}</strong>
-              <small>{option.helper}</small>
-            </button>
-          ))}
-        </div>
-      </section>
       {data.canClearData && (
         <section className="panel danger-zone">
           <div className="section-heading">

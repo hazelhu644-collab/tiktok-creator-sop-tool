@@ -167,6 +167,45 @@ const SURFACES = [
     states: ["", "hover"],
   },
   {
+    name: "account corner trigger",
+    chain: [
+      { tag: "aside", classes: ["sidebar"] },
+      { tag: "div", classes: ["sidebar-account"] },
+      { tag: "button", classes: ["account-trigger"] },
+    ],
+    states: ["", "hover"],
+  },
+  {
+    name: "account menu action",
+    chain: [
+      { tag: "aside", classes: ["sidebar"] },
+      { tag: "div", classes: ["sidebar-account"] },
+      { tag: "div", classes: ["account-popover"] },
+      { tag: "button", classes: ["account-action", "secondary"] },
+    ],
+    states: ["", "hover"],
+  },
+  {
+    name: "account menu theme option",
+    chain: [
+      { tag: "aside", classes: ["sidebar"] },
+      { tag: "div", classes: ["sidebar-account"] },
+      { tag: "div", classes: ["account-popover"] },
+      { tag: "button", classes: ["account-theme-option", "secondary"] },
+    ],
+    states: ["", "hover"],
+  },
+  {
+    name: "account menu theme option (active)",
+    chain: [
+      { tag: "aside", classes: ["sidebar"] },
+      { tag: "div", classes: ["sidebar-account"] },
+      { tag: "div", classes: ["account-popover"] },
+      { tag: "button", classes: ["account-theme-option", "active"] },
+    ],
+    states: ["", "hover"],
+  },
+  {
     name: "table cell",
     chain: [{ tag: "table" }, { tag: "tbody" }, { tag: "tr" }, { tag: "td" }],
     states: ["", "hover-ancestor:tr"],

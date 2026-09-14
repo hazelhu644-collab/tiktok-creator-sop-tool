@@ -1,5 +1,4 @@
 import type { CampaignSettingsPageProps } from "../campaigns/campaignSettingsTypes";
-import type { ThemePreference } from "../../theme";
 
 export type SettingsPromptHelperField =
   | "sellingPoints"
@@ -19,7 +18,6 @@ export type SettingsData = {
   campaignSettingsProps: CampaignSettingsPageProps;
   generatedPrompt: string;
   promptCopyStatus: string;
-  theme: ThemePreference;
   /**
    * Whether this member may change the product settings and clear the local
    * data. The screens are hidden rather than disabled — a form of somebody
@@ -43,7 +41,6 @@ export type SettingsActions = {
   generatePrompt: () => void;
   copyPrompt: () => void;
   clearLocalCreatorData: () => void;
-  setTheme: (preference: ThemePreference) => void;
 };
 
 export type SettingsPageProps = {

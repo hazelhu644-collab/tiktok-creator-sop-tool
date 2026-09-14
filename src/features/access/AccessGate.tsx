@@ -29,6 +29,7 @@ import {
   PendingApprovalPage,
   ResetPasswordPage,
 } from "./accountViews";
+import { AccountAccessProvider } from "./accountContext";
 
 /**
  * The paywall. Everything behind it is the paid app; in front of it is the
@@ -195,7 +196,14 @@ export function AccessGate({ children }: { children: ReactNode }) {
   }
 
   if (status === "checking") return null;
-  if (status === "unlocked") return <>{children}</>;
+  if (status === "unlocked")
+    return (
+      // The app's account corner reads who is signed in from here rather than
+      // asking Supabase again — the gate has already been told.
+      <AccountAccessProvider value={{ profile, recheck }}>
+        {children}
+      </AccountAccessProvider>
+    );
 
   if (status === "pending" && profile) {
     return (
