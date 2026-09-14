@@ -3,11 +3,15 @@ import type { Session } from "@supabase/supabase-js";
 
 import {
   accountStateFor,
+  completePasswordReset,
   describeAuthError,
   loadProfile,
+  readRecoveryLink,
   registerAccount,
+  requestPasswordReset,
   signIn,
   signOut,
+  startRecoverySession,
   type AccountProfile,
 } from "./account";
 
@@ -55,10 +59,49 @@ function fakeClient({
   const select = vi.fn(() => ({ eq }));
   const from = vi.fn(() => ({ select }));
 
+  const resetPasswordForEmail = vi.fn(
+    async (_email: string, _options?: { redirectTo?: string }) => ({
+      error: authError ? { message: authError } : null,
+    }),
+  );
+  const setSession = vi.fn(async () => ({
+    error: authError ? { message: authError } : null,
+  }));
+  const exchangeCodeForSession = vi.fn(async () => ({
+    error: authError ? { message: authError } : null,
+  }));
+  const verifyOtp = vi.fn(async () => ({
+    error: authError ? { message: authError } : null,
+  }));
+  const updateUser = vi.fn(async () => ({
+    error: authError ? { message: authError } : null,
+  }));
+
   return {
-    auth: { signUp, signInWithPassword, signOut: signOutFn },
+    auth: {
+      signUp,
+      signInWithPassword,
+      signOut: signOutFn,
+      resetPasswordForEmail,
+      setSession,
+      exchangeCodeForSession,
+      verifyOtp,
+      updateUser,
+    },
     from,
-    _spies: { signUp, signInWithPassword, signOutFn, from, select, eq },
+    _spies: {
+      signUp,
+      signInWithPassword,
+      signOutFn,
+      from,
+      select,
+      eq,
+      resetPasswordForEmail,
+      setSession,
+      exchangeCodeForSession,
+      verifyOtp,
+      updateUser,
+    },
   };
 }
 
@@ -197,5 +240,122 @@ describe("accountStateFor", () => {
       status: "approved",
       profile: profile(true),
     });
+  });
+});
+
+describe("reading a password-reset link", () => {
+  it("does not put a JWT complaint in front of a buyer", () => {
+    // What Supabase actually returns for a tampered or already-spent link.
+    expect(describeAuthError("Invalid JWT structure")).toBe(
+      "这个链接无效或者已经用过了，请重新发一封重置邮件。",
+    );
+  });
+
+  it("recognises the implicit flow's hash without needing our own marker", () => {
+    expect(
+      readRecoveryLink(
+        "",
+        "#access_token=abc&refresh_token=def&type=recovery&expires_in=3600",
+      ),
+    ).toEqual({ kind: "tokens", accessToken: "abc", refreshToken: "def" });
+  });
+
+  it("only trusts PKCE's code when it comes back to the address we asked for", () => {
+    // A bare ?code= could be anything; without the marker it is not a reset.
+    expect(readRecoveryLink("?code=xyz", "")).toBeNull();
+    expect(readRecoveryLink("?recovery=1&code=xyz", "")).toEqual({
+      kind: "code",
+      code: "xyz",
+    });
+  });
+
+  it("recognises the token_hash template", () => {
+    expect(
+      readRecoveryLink("?recovery=1&token_hash=hash-1&type=recovery", ""),
+    ).toEqual({ kind: "otp", tokenHash: "hash-1" });
+  });
+
+  it("says plainly when the link has expired, which is the usual case", () => {
+    const link = readRecoveryLink(
+      "",
+      "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",
+    );
+    expect(link).toEqual({
+      kind: "error",
+      error: "这个重置链接已经过期了（链接一小时内有效）。请重新发一封。",
+    });
+  });
+
+  it("is null for an ordinary visit", () => {
+    expect(readRecoveryLink("", "")).toBeNull();
+    expect(readRecoveryLink("?demo=1", "")).toBeNull();
+  });
+});
+
+describe("password reset", () => {
+  it("asks Supabase to send people back to the marked address", async () => {
+    const client = fakeClient();
+    supabaseMock.value = client;
+
+    expect(await requestPasswordReset("  buyer@example.com ")).toEqual({
+      ok: true,
+    });
+    const [email, options] = client._spies.resetPasswordForEmail.mock.calls[0];
+    expect(email).toBe("buyer@example.com");
+    expect(options?.redirectTo).toContain("recovery=1");
+  });
+
+  it("starts the recovery session with whichever proof the link carried", async () => {
+    const client = fakeClient();
+    supabaseMock.value = client;
+
+    await startRecoverySession({
+      kind: "tokens",
+      accessToken: "a",
+      refreshToken: "b",
+    });
+    expect(client._spies.setSession).toHaveBeenCalledWith({
+      access_token: "a",
+      refresh_token: "b",
+    });
+
+    await startRecoverySession({ kind: "code", code: "c" });
+    expect(client._spies.exchangeCodeForSession).toHaveBeenCalledWith("c");
+
+    await startRecoverySession({ kind: "otp", tokenHash: "h" });
+    expect(client._spies.verifyOtp).toHaveBeenCalledWith({
+      type: "recovery",
+      token_hash: "h",
+    });
+  });
+
+  it("refuses a link that already arrived broken", async () => {
+    expect(
+      await startRecoverySession({ kind: "error", error: "链接过期了。" }),
+    ).toEqual({ ok: false, error: "链接过期了。" });
+  });
+
+  it("signs out after setting the password, so the new one has to be used", async () => {
+    const client = fakeClient();
+    supabaseMock.value = client;
+
+    expect(await completePasswordReset("new-password")).toEqual({ ok: true });
+    expect(client._spies.updateUser).toHaveBeenCalledWith({
+      password: "new-password",
+    });
+    expect(client._spies.signOutFn).toHaveBeenCalled();
+  });
+
+  it("keeps the recovery session alive when the password was rejected", async () => {
+    const client = fakeClient({
+      authError: "Password should be at least 6 characters",
+    });
+    supabaseMock.value = client;
+
+    expect(await completePasswordReset("123")).toEqual({
+      ok: false,
+      error: "密码太短了，至少需要 6 位。",
+    });
+    expect(client._spies.signOutFn).not.toHaveBeenCalled();
   });
 });

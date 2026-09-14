@@ -1,4 +1,5 @@
 import type { CampaignSettingsPageProps } from "../campaigns/campaignSettingsTypes";
+import type { ThemePreference } from "../../theme";
 
 export type SettingsPromptHelperField =
   | "sellingPoints"
@@ -18,6 +19,7 @@ export type SettingsData = {
   campaignSettingsProps: CampaignSettingsPageProps;
   generatedPrompt: string;
   promptCopyStatus: string;
+  theme: ThemePreference;
 };
 
 export type SettingsUiState = {
@@ -34,6 +36,7 @@ export type SettingsActions = {
   generatePrompt: () => void;
   copyPrompt: () => void;
   clearLocalCreatorData: () => void;
+  setTheme: (preference: ThemePreference) => void;
 };
 
 export type SettingsPageProps = {

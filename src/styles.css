@@ -48,6 +48,15 @@
   --info: #175cd3;        --info-soft: #eff8ff;     --info-line: #b2ddff;
   --idle: #667085;        --idle-soft: #f4f4f3;     --idle-line: #e3e3e1;
 
+  /* Text that sits on a filled --accent or --ink surface. A token rather than
+     #fff because dark mode inverts the relationship: the accent gets lighter
+     there, so its label has to get darker. */
+  --accent-ink: #ffffff;
+  --on-ink: #ffffff;
+  /* The fill inside a table cell's own input, distinct from --surface so a
+     spreadsheet row reads as editable. */
+  --field-bg: #ffffff;
+
   --r-xs: 4px;
   --r-sm: 6px;
   --r-md: 8px;
@@ -67,6 +76,98 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+/* ----------------------------------------------------------------- themes
+   The dark palette. Only the tokens change — every rule below reads through
+   them, which is the whole reason the token block exists.
+
+   Declared twice on purpose. The media query is the default, so a device set
+   to dark gets dark without anyone choosing anything; `[data-theme]` is the
+   explicit choice from Settings and has to win in both directions, which is
+   why the media query excludes a page pinned to light. `check:contrast`
+   asserts the two blocks stay identical and that neither drops a token the
+   light theme defines. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+  /* Warm near-blacks, so the dark theme reads as the same product rather than
+     a different one. Surfaces step up as they come forward, the way they do in
+     the light theme, instead of relying on borders alone. */
+  --bg: #16150f;
+  --surface: #1f1d17;
+  --sunken: #2a2721;
+  --border: #38342c;
+  --border-strong: #4d483e;
+  --ink: #f4f1ea;
+  --ink-muted: #b5ada0;
+  --ink-subtle: #8d8578;
+
+  /* The accent inverts. On a dark ground the deep hazel disappears, so the
+     light one carries the emphasis and its label goes dark — which is why
+     --accent-ink is a token and not a literal #fff. */
+  --accent: #e0a869;
+  --accent-hover: #eebe8b;
+  --accent-soft: #33261a;
+  --accent-line: #56422c;
+  --accent-ink: #241708;
+  --on-ink: #16150f;
+  --field-bg: #26231d;
+
+  --mark-warm: #d59a5f;
+
+  /* Status colours keep their meaning and swap their roles: the strong value
+     becomes the light text, the soft value the dark ground behind it. */
+  --urgent: #ffa8a0;      --urgent-soft: #3a1d1a;   --urgent-line: #5c2b26;
+  --warn: #f5bf72;        --warn-soft: #372613;     --warn-line: #57401d;
+  --ok: #7fd6a4;          --ok-soft: #14301f;       --ok-line: #235a3a;
+  --info: #9ccdfb;        --info-soft: #172b3f;     --info-line: #27496b;
+  --idle: #b0b6c2;        --idle-soft: #26262a;     --idle-line: #3a3a40;
+
+  --shadow-sticky: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.55);
+
+  color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  /* Warm near-blacks, so the dark theme reads as the same product rather than
+     a different one. Surfaces step up as they come forward, the way they do in
+     the light theme, instead of relying on borders alone. */
+  --bg: #16150f;
+  --surface: #1f1d17;
+  --sunken: #2a2721;
+  --border: #38342c;
+  --border-strong: #4d483e;
+  --ink: #f4f1ea;
+  --ink-muted: #b5ada0;
+  --ink-subtle: #8d8578;
+
+  /* The accent inverts. On a dark ground the deep hazel disappears, so the
+     light one carries the emphasis and its label goes dark — which is why
+     --accent-ink is a token and not a literal #fff. */
+  --accent: #e0a869;
+  --accent-hover: #eebe8b;
+  --accent-soft: #33261a;
+  --accent-line: #56422c;
+  --accent-ink: #241708;
+  --on-ink: #16150f;
+  --field-bg: #26231d;
+
+  --mark-warm: #d59a5f;
+
+  /* Status colours keep their meaning and swap their roles: the strong value
+     becomes the light text, the soft value the dark ground behind it. */
+  --urgent: #ffa8a0;      --urgent-soft: #3a1d1a;   --urgent-line: #5c2b26;
+  --warn: #f5bf72;        --warn-soft: #372613;     --warn-line: #57401d;
+  --ok: #7fd6a4;          --ok-soft: #14301f;       --ok-line: #235a3a;
+  --info: #9ccdfb;        --info-soft: #172b3f;     --info-line: #27496b;
+  --idle: #b0b6c2;        --idle-soft: #26262a;     --idle-line: #3a3a40;
+
+  --shadow-sticky: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.55);
+
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -120,12 +221,12 @@ h3 { margin-bottom: 6px; font-size: .875rem; font-weight: 600; color: var(--ink)
 .inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* ----------------------------------------------------------------- buttons */
-button, .file-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-sm); background: var(--accent); color: #fff; padding: 7px 13px; font-weight: 550; font-size: .875rem; border: 1px solid var(--accent); box-shadow: none; }
+button, .file-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-sm); background: var(--accent); color: var(--accent-ink); padding: 7px 13px; font-weight: 550; font-size: .875rem; border: 1px solid var(--accent); box-shadow: none; }
 button:hover:not(:disabled), .file-button:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 button.secondary, .file-button.secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
 button.secondary:hover:not(:disabled), .file-button.secondary:hover { background: var(--sunken); border-color: var(--border-strong); }
 button.danger, .danger { color: var(--urgent); border-color: var(--urgent-line); background: var(--urgent-soft); }
-button.danger:hover:not(:disabled) { background: #fee4e2; border-color: var(--urgent-line); }
+button.danger:hover:not(:disabled) { background: var(--urgent-line); border-color: var(--urgent-line); }
 .file-button input { display: none; }
 
 /* --------------------------------------------------------------- campaigns */
@@ -239,7 +340,7 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
 .danger-zone { background: var(--urgent-soft); border-color: var(--urgent-line); }
 .error { color: var(--urgent); font-weight: 550; font-size: .85rem; }
 .toast { position: fixed; right: 20px; bottom: 20px; z-index: 30; border-radius: var(--r-md); padding: 10px 14px; box-shadow: var(--shadow-float); font-weight: 550; font-size: .875rem; }
-.toast.success { background: var(--ink); color: #fff; }
+.toast.success { background: var(--ink); color: var(--on-ink); }
 .toast.warning { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-line); }
 
 @media (max-width: 1100px) {
@@ -282,7 +383,7 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
 .reply-fields label { display: grid; gap: 6px; color: var(--ink-muted); font-size: .82rem; font-weight: 550; }
 .reply-fields label:first-child, .reply-fields label:nth-child(2), .reply-fields label:nth-child(4), .reply-fields label:nth-child(5) { grid-column: 1 / -1; }
 @media (max-width: 1100px) { .reply-fields { grid-template-columns: 1fr; } .reply-fields label:nth-child(n) { grid-column: auto; } }
-.deepseek-actions { margin-top: 14px; border-top: 1px solid rgba(184, 217, 210, .85); padding-top: 14px; }
+.deepseek-actions { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
 .ai-understanding { margin-top: 12px; border: 1px solid var(--accent-line); border-radius: var(--r-md); background: var(--surface); padding: 12px 14px; }
 /* The manual video-progress edit. Four fields visible at once, replacing the
    four sequential window.prompt dialogs this used to be. */
@@ -290,6 +391,19 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
 .video-progress-form label { display: grid; gap: 5px; color: var(--ink-muted); font-size: .8rem; font-weight: 550; }
 .video-progress-form .video-progress-note, .video-progress-form .inline-actions { grid-column: 1 / -1; }
 @media (max-width: 760px) { .video-progress-form { grid-template-columns: 1fr; } }
+
+/* Appearance picker. Radio semantics, card affordance. */
+.theme-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.theme-option { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 10px 12px; }
+.theme-option strong { font-size: .875rem; font-weight: 600; }
+.theme-option small { font-size: .76rem; opacity: .85; }
+.theme-option.active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.theme-option.active:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+
+/* Password reset: a link-styled button under the sign-in form, and the
+   narrower card the reset screen uses. */
+.access-forgot { margin-top: 10px; padding: 0; }
+.paywall-card-narrow { max-width: 460px; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .workbench-panel { scroll-margin-top: 18px; }
@@ -313,7 +427,7 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
 .current-creator-grid span { display: grid; gap: 5px; border-left: 3px solid var(--accent-soft); border-radius: var(--r-sm); background: var(--surface); padding: 10px 12px; color: var(--ink-muted); font-weight: 550; }
 .current-creator-grid b { color: var(--ink); font-size: .96rem; }
 .simplified-reply-fields label:first-child, .simplified-reply-fields label:nth-child(2), .simplified-reply-fields label:nth-child(3) { grid-column: 1 / -1; }
-.advanced-reply-settings { margin-top: 14px; border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px 14px; background: rgba(255,250,243,.78); }
+.advanced-reply-settings { margin-top: 14px; border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px 14px; background: var(--sunken); }
 .advanced-reply-settings summary { cursor: pointer; font-weight: 600; color: var(--ink-muted); }
 .next-creator-prompt { margin-top: 14px; border: 1px solid var(--accent-line); border-radius: var(--r-md); background: var(--surface); padding: 12px; display: grid; gap: 10px; color: var(--accent); }
 @media (max-width: 1100px) { .workbench-controls { grid-template-columns: 1fr; } }
@@ -377,7 +491,7 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
 .spreadsheet-table th, .spreadsheet-table td { padding: 5px 7px; vertical-align: middle; }
 .spreadsheet-table th { white-space: nowrap; font-size: .7rem; }
 .spreadsheet-table td { font-size: .8rem; }
-.spreadsheet-table td input, .spreadsheet-table td select, .spreadsheet-table td textarea { min-width: 112px; width: 100%; border-radius: var(--r-sm); padding: 5px 6px; font-size: .8rem; background: #fff; }
+.spreadsheet-table td input, .spreadsheet-table td select, .spreadsheet-table td textarea { min-width: 112px; width: 100%; border-radius: var(--r-sm); padding: 5px 6px; font-size: .8rem; background: var(--field-bg); }
 .spreadsheet-table td textarea { min-height: 31px; resize: vertical; }
 .spreadsheet-table td:first-child input, .spreadsheet-table th:first-child input { min-width: auto; width: auto; }
 .spreadsheet-table .row-actions { min-width: 160px; white-space: nowrap; }
@@ -389,13 +503,13 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
   gap: 0.5rem;
   align-items: center;
   padding: 0.75rem;
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  border: 1px solid var(--warn-line);
   border-radius: var(--r-md);
-  background: rgba(245, 158, 11, 0.08);
+  background: var(--warn-soft);
 }
 
 .warning-text {
-  color: #b45309;
+  color: var(--warn);
   font-size: 0.82rem;
 }
 
@@ -404,8 +518,8 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
   margin-top: 0.25rem;
   padding: 0.12rem 0.4rem;
   border-radius: 999px;
-  background: rgba(59, 130, 246, 0.12);
-  color: #1d4ed8;
+  background: var(--info-soft);
+  color: var(--info);
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -432,21 +546,21 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
 
 .demo-banner p {
   margin: 0;
-  color: #8a6431;
+  color: var(--warn);
   font-size: 0.86rem;
 }
 
 .demo-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* The demo's only exit used to be "leave". This is the one that converts. */
-.demo-banner-buy { display: inline-flex; align-items: center; border-radius: var(--r-sm); padding: 7px 13px; font-size: .85rem; font-weight: 600; text-decoration: none; background: var(--accent); color: #fff; border: 1px solid var(--accent); white-space: nowrap; }
+.demo-banner-buy { display: inline-flex; align-items: center; border-radius: var(--r-sm); padding: 7px 13px; font-size: .85rem; font-weight: 600; text-decoration: none; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); white-space: nowrap; }
 .demo-banner-buy:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 
 .demo-banner-exit {
   flex-shrink: 0;
   padding: 9px 14px;
-  border: 1px solid rgba(154, 91, 18, 0.35);
+  border: 1px solid var(--warn-line);
   border-radius: var(--r-sm);
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--surface);
   color: var(--warn);
   font-weight: 550;
   text-decoration: none;
@@ -454,7 +568,7 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
 }
 
 .demo-banner-exit:hover {
-  background: #fff;
+  background: var(--sunken);
   border-color: var(--warn);
 }
 
@@ -519,7 +633,7 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  background: rgba(255, 251, 245, 0.72);
+  background: var(--sunken);
 }
 
 .round-block strong {
@@ -553,9 +667,9 @@ tr.row-incomplete > td:first-child {
 }
 
 .round-card {
-  border: 1px solid rgba(220, 210, 194, 0.8);
+  border: 1px solid var(--border);
   border-radius: var(--r-md);
-  background: rgba(255, 253, 250, 0.86);
+  background: var(--surface);
   overflow: hidden;
 }
 
@@ -575,8 +689,8 @@ tr.row-incomplete > td:first-child {
   margin-left: 8px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #e7f6eb;
-  color: #28633a;
+  background: var(--ok-soft);
+  color: var(--ok);
   font-size: 0.72rem;
   font-style: normal;
   font-weight: 600;
@@ -605,10 +719,10 @@ tr.row-incomplete > td:first-child {
   gap: 4px;
   justify-items: start;
   padding: 10px 12px;
-  border: 1px solid rgba(221, 210, 192, 0.8);
-  border-left: 4px solid #9fb8ae;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
   border-radius: var(--r-sm);
-  background: #fff;
+  background: var(--surface);
 }
 
 .round-creator-list li.round-bad-row {
@@ -631,7 +745,7 @@ tr.row-incomplete > td:first-child {
 .paywall-buy, .paywall-activate { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px; background: var(--surface); }
 .paywall-buy h2, .paywall-activate h2 { font-size: 1rem; color: var(--warn); }
 .paywall-qr { display: block; width: min(220px, 100%); border-radius: var(--r-md); margin: 0 0 12px; }
-.paywall-buy-link { display: inline-flex; align-items: center; border-radius: var(--r-sm); background: var(--accent); color: #fff; padding: 10px 15px; font-weight: 550; text-decoration: none; }
+.paywall-buy-link { display: inline-flex; align-items: center; border-radius: var(--r-sm); background: var(--accent); color: var(--accent-ink); padding: 10px 15px; font-weight: 550; text-decoration: none; }
 .paywall-activate form { display: grid; gap: 10px; }
 .paywall-activate label { display: grid; gap: 6px; color: var(--ink-muted); font-size: .82rem; font-weight: 550; }
 .paywall-activate input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
@@ -644,12 +758,12 @@ tr.row-incomplete > td:first-child {
 .access-account { display: grid; gap: 12px; }
 .access-tabs { display: flex; gap: 8px; }
 .access-tabs button { flex: 1; padding: 8px 12px; }
-.access-tabs button.active { background: var(--accent); color: #fff; }
+.access-tabs button.active { background: var(--accent); color: var(--accent-ink); }
 .access-account form { display: grid; gap: 10px; }
 .access-account label { display: grid; gap: 6px; color: var(--ink-muted); font-size: .82rem; font-weight: 550; }
 .access-notice { border: 1px solid var(--accent-line); border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); padding: 10px 12px; font-weight: 550; font-size: .88rem; }
-.access-legacy-key { margin-top: 14px; border-top: 1px solid rgba(220,210,194,.9); padding-top: 12px; }
-.access-legacy-key summary { cursor: pointer; color: #6f7886; font-size: .86rem; font-weight: 550; }
+.access-legacy-key { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+.access-legacy-key summary { cursor: pointer; color: var(--ink-muted); font-size: .86rem; font-weight: 550; }
 .access-legacy-key form { display: grid; gap: 10px; margin-top: 10px; }
 .access-legacy-key label { display: grid; gap: 6px; color: var(--ink-muted); font-size: .82rem; font-weight: 550; }
 .access-pending-steps { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px; background: var(--surface); margin-bottom: 18px; }

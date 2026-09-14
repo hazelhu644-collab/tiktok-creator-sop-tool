@@ -115,6 +115,40 @@ const SURFACES = [
     states: ["", "hover"],
   },
   {
+    name: "theme option",
+    chain: [
+      { tag: "div", classes: ["workspace"] },
+      { tag: "button", classes: ["theme-option", "secondary"] },
+    ],
+    states: ["", "hover"],
+  },
+  {
+    name: "theme option (active)",
+    chain: [
+      { tag: "div", classes: ["workspace"] },
+      { tag: "button", classes: ["theme-option", "active"] },
+    ],
+    states: ["", "hover"],
+  },
+  {
+    name: "tag filter",
+    chain: [
+      { tag: "div", classes: ["workspace"] },
+      { tag: "div", classes: ["tag-cloud"] },
+      { tag: "button" },
+    ],
+    states: ["", "hover"],
+  },
+  {
+    name: "tag filter (active)",
+    chain: [
+      { tag: "div", classes: ["workspace"] },
+      { tag: "div", classes: ["tag-cloud"] },
+      { tag: "button", classes: ["tag-active"] },
+    ],
+    states: ["", "hover"],
+  },
+  {
     name: "sidebar nav item",
     chain: [
       { tag: "aside", classes: ["sidebar"] },
@@ -574,26 +608,140 @@ function withState(chain, state) {
 
 const MIN_CONTRAST = 4.5; // WCAG AA for body text
 
-function main() {
-  const css = stripComments(readFileSync(CSS_PATH, "utf8"));
-  const rules = parseRules(css);
+/* -------------------------------------------------------------------------
+   Themes.
 
-  // Custom properties come from :root. Media-scoped overrides would need the
-  // resolver to know which query is active, so refuse them rather than guess.
+   The stylesheet defines one palette on :root and overrides it for dark, so
+   every surface has to be measured twice — a token that is readable on white
+   says nothing about the same token on near-black.
+
+   The dark palette is declared in two places: the media query (the default for
+   a device set to dark) and the attribute selector (the explicit choice from
+   Settings). They must agree, or the toggle would render a different app than
+   the system preference. That is checked here rather than trusted.
+   ---------------------------------------------------------------------- */
+const DARK_MEDIA = /prefers-color-scheme:\s*dark/;
+const DARK_MEDIA_SELECTOR = ':root:not([data-theme="light"])';
+const DARK_ATTR_SELECTOR = ':root[data-theme="dark"]';
+
+/** Custom properties from one rule, asserting it sets nothing else that paints. */
+function themeVars(rule, label) {
   const vars = {};
-  for (const rule of rules) {
-    if (rule.selector !== ":root") continue;
-    if (rule.media)
-      throw new Error("custom properties inside @media are not modelled");
-    for (const [prop, decl] of Object.entries(rule.decls)) {
-      if (prop.startsWith("--")) vars[prop] = decl.value;
+  for (const [prop, decl] of Object.entries(rule.decls)) {
+    if (prop.startsWith("--")) {
+      vars[prop] = decl.value;
+    } else if (prop !== "color-scheme") {
+      throw new Error(
+        `${label} sets "${prop}"; a theme block may only set custom properties ` +
+          `(and color-scheme), because the resolver reads it as a palette, not as rules`,
+      );
     }
   }
-  if (!Object.keys(vars).length)
+  return vars;
+}
+
+function sameKeys(a, b) {
+  const ka = Object.keys(a).sort();
+  const kb = Object.keys(b).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i]);
+}
+
+function collectThemes(rules) {
+  const light = {};
+  let darkMedia = null;
+  let darkAttr = null;
+  const themeRules = new Set();
+
+  for (const rule of rules) {
+    if (!rule.media && rule.selector === ":root") {
+      for (const [prop, decl] of Object.entries(rule.decls)) {
+        if (prop.startsWith("--")) light[prop] = decl.value;
+      }
+      continue;
+    }
+    if (rule.media && DARK_MEDIA.test(rule.media)) {
+      if (rule.selector !== DARK_MEDIA_SELECTOR)
+        throw new Error(
+          `the dark media query styles "${rule.selector}"; only ` +
+            `${DARK_MEDIA_SELECTOR} is modelled, and anything else would be ` +
+            `applied in dark mode without being measured`,
+        );
+      darkMedia = themeVars(rule, "the dark media query");
+      themeRules.add(rule);
+      continue;
+    }
+    if (!rule.media && rule.selector === DARK_ATTR_SELECTOR) {
+      darkAttr = themeVars(rule, DARK_ATTR_SELECTOR);
+      themeRules.add(rule);
+      continue;
+    }
+  }
+
+  if (!Object.keys(light).length)
     throw new Error("no custom properties found on :root");
 
-  // The resolver ignores @media, which is only safe while none of them touch
-  // colour. Check that rather than assume it.
+  if (!darkMedia && !darkAttr)
+    return { themes: [["light", light]], themeRules };
+
+  if (!darkMedia || !darkAttr)
+    throw new Error(
+      "the dark palette must be declared both under prefers-color-scheme and " +
+        'on [data-theme="dark"], so the toggle and the system preference agree',
+    );
+
+  for (const [prop, value] of Object.entries(darkAttr)) {
+    if (darkMedia[prop] !== value)
+      throw new Error(
+        `${prop} is "${value}" on ${DARK_ATTR_SELECTOR} but ` +
+          `"${darkMedia[prop]}" in the dark media query; the toggle and the ` +
+          `system preference would render differently`,
+      );
+  }
+  if (!sameKeys(darkMedia, darkAttr))
+    throw new Error(
+      "the two dark blocks declare different token sets; they must be identical",
+    );
+
+  // A colour the dark palette forgets keeps its light value, which is how a
+  // white chip ends up on a near-black page. Missing tokens are the failure
+  // this check exists for, so name them rather than measuring around them.
+  // Only colours: radii and the like are geometry and mean the same in both.
+  const isColour = (value) => /^#|^rgba?\(/.test(value.trim());
+  const missing = Object.keys(light).filter(
+    (prop) => isColour(light[prop]) && !(prop in darkMedia),
+  );
+  if (missing.length)
+    throw new Error(
+      `the dark palette does not define ${missing.join(", ")}; each would ` +
+        `silently keep its light value`,
+    );
+  const extra = Object.keys(darkMedia).filter((prop) => !(prop in light));
+  if (extra.length)
+    throw new Error(
+      `the dark palette defines ${extra.join(", ")}, which :root does not; ` +
+        `a token with no light value is unreachable in the default theme`,
+    );
+
+  return {
+    themes: [
+      ["light", light],
+      ["dark", { ...light, ...darkMedia }],
+    ],
+    themeRules,
+  };
+}
+
+function main() {
+  const css = stripComments(readFileSync(CSS_PATH, "utf8"));
+  const allRules = parseRules(css);
+  const { themes, themeRules } = collectThemes(allRules);
+
+  // Theme blocks are a palette, not rules; the resolver reads their values
+  // through `vars` and must not also try to match their selectors.
+  const rules = allRules.filter((rule) => !themeRules.has(rule));
+
+  // The resolver ignores @media, which is only safe while none of the
+  // remaining ones touch colour. Check that rather than assume it.
   for (const rule of rules) {
     if (!rule.media) continue;
     for (const prop of Object.keys(rule.decls)) {
@@ -607,24 +755,26 @@ function main() {
 
   const rows = [];
   let failed = 0;
-  for (const surface of SURFACES) {
-    for (const state of surface.states) {
-      const chain = withState(surface.chain, state);
-      const bg = effectiveBackground(chain, rules, vars);
-      const fg = effectiveColor(chain, rules, vars);
-      const ratio = contrast(fg.rgb, bg.rgb);
-      const ok = ratio >= MIN_CONTRAST;
-      if (!ok) failed++;
-      rows.push({
-        name: surface.name + (state ? `:${state}` : ""),
-        fg: hex(fg.rgb),
-        bg: hex(bg.rgb),
-        ratio,
-        ok,
-        why: ok
-          ? ""
-          : `text from \`${fg.from}\`, background from \`${bg.from}\``,
-      });
+  for (const [theme, vars] of themes) {
+    for (const surface of SURFACES) {
+      for (const state of surface.states) {
+        const chain = withState(surface.chain, state);
+        const bg = effectiveBackground(chain, rules, vars);
+        const fg = effectiveColor(chain, rules, vars);
+        const ratio = contrast(fg.rgb, bg.rgb);
+        const ok = ratio >= MIN_CONTRAST;
+        if (!ok) failed++;
+        rows.push({
+          name: `${theme}  ${surface.name}${state ? `:${state}` : ""}`,
+          fg: hex(fg.rgb),
+          bg: hex(bg.rgb),
+          ratio,
+          ok,
+          why: ok
+            ? ""
+            : `text from \`${fg.from}\`, background from \`${bg.from}\``,
+        });
+      }
     }
   }
 
@@ -635,13 +785,15 @@ function main() {
     );
   }
   console.log(
-    `\n${rows.length} surface states checked against ${MIN_CONTRAST}:1, ${failed} failing.`,
+    `\n${rows.length} surface states checked across ${themes.length} theme(s) against ${MIN_CONTRAST}:1, ${failed} failing.`,
   );
   if (failed) {
     console.error(
       "\nA failing row usually means a generic rule outranked the element's own.\n" +
         "Compare the two selectors named above: specificity is settled per property,\n" +
-        "so a rule can win the background and lose the text colour.",
+        "so a rule can win the background and lose the text colour.\n" +
+        "A row that fails in one theme only is a token whose light and dark values\n" +
+        "do not play the same role — check --accent-ink and the *-soft pairs.",
     );
     process.exit(1);
   }
