@@ -5,6 +5,12 @@ export function CreatorDatabasePage({
   uiState,
   actions,
 }: CreatorDatabasePageProps) {
+  /**
+   * One member means one person: no 负责人 column, no filter, no bulk assign.
+   * Everything a solo operator sees stays exactly as it was before teams
+   * existed, and the controls appear the moment a second seat is filled.
+   */
+  const showAssignment = data.memberOptions.length > 1;
   const allSelected =
     data.rows.length > 0 &&
     data.rows.every((entry) => uiState.selectedIds.includes(entry.row.id));
@@ -27,27 +33,33 @@ export function CreatorDatabasePage({
             </p>
           </div>
           <div className="inline-actions">
-            <label className="file-button">
-              导入 Excel / CSV
-              <input
-                type="file"
-                accept=".csv,.xls,.xlsx"
-                onChange={(event) =>
-                  void actions.importFile(event.target.files?.[0])
-                }
-              />
-            </label>
-            <button
-              type="button"
-              className="secondary"
-              onClick={actions.exportCsv}
-              disabled={data.exportableRowCount === 0}
-            >
-              导出 CSV
-            </button>
-            <button type="button" onClick={actions.addCreator}>
-              新增达人
-            </button>
+            {data.canImportExport && (
+              <label className="file-button">
+                导入 Excel / CSV
+                <input
+                  type="file"
+                  accept=".csv,.xls,.xlsx"
+                  onChange={(event) =>
+                    void actions.importFile(event.target.files?.[0])
+                  }
+                />
+              </label>
+            )}
+            {data.canImportExport && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={actions.exportCsv}
+                disabled={data.exportableRowCount === 0}
+              >
+                导出 CSV
+              </button>
+            )}
+            {data.canEditCreators && (
+              <button type="button" onClick={actions.addCreator}>
+                新增达人
+              </button>
+            )}
           </div>
         </div>
         {uiState.fileName && (
@@ -164,6 +176,29 @@ export function CreatorDatabasePage({
             </select>
           </label>
         </div>
+        {showAssignment && (
+          <div className="filters-bar">
+            <label>
+              负责人
+              <select
+                aria-label="负责人筛选"
+                value={uiState.assigneeFilter}
+                onChange={(event) =>
+                  actions.setAssigneeFilter(event.target.value)
+                }
+              >
+                <option value="ALL">全部</option>
+                <option value="MINE">我负责的</option>
+                <option value="UNASSIGNED">未指派</option>
+                {data.memberOptions.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         <label className="checkbox-field">
           <input
             aria-label="显示已归档合作"
@@ -213,6 +248,31 @@ export function CreatorDatabasePage({
           >
             批量更新状态
           </button>
+          {showAssignment && data.canAssign && (
+            <>
+              <select
+                aria-label="批量指派负责人"
+                value={uiState.bulkAssigneeId}
+                onChange={(event) =>
+                  actions.setBulkAssigneeId(event.target.value)
+                }
+              >
+                <option value="">不指派负责人</option>
+                {data.memberOptions.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={actions.bulkAssign}
+                disabled={uiState.selectedIds.length === 0}
+              >
+                批量指派
+              </button>
+            </>
+          )}
         </div>
         {data.rows.length === 0 ? (
           <div className="empty-state">
@@ -239,6 +299,7 @@ export function CreatorDatabasePage({
                     />
                   </th>
                   <th>达人账号</th>
+                  {showAssignment && <th>负责人</th>}
                   <th>主页链接</th>
                   <th>联系渠道</th>
                   <th>达人来源</th>
@@ -301,6 +362,37 @@ export function CreatorDatabasePage({
                         </small>
                       )}
                     </td>
+                    {showAssignment && (
+                      <td>
+                        <select
+                          aria-label={`负责人：${entry.displayName}`}
+                          value={
+                            entry.assigneeMissingLabel
+                              ? entry.row.assigneeId || "MISSING"
+                              : (entry.row.assigneeId ?? "")
+                          }
+                          disabled={!data.canAssign}
+                          onChange={(event) =>
+                            actions.assignRow(entry.row.id, event.target.value)
+                          }
+                        >
+                          <option value="">未指派</option>
+                          {/* Keeps a removed member, or a name imported from a
+                            spreadsheet, readable instead of silently showing
+                            the row as nobody's job. */}
+                          {entry.assigneeMissingLabel && (
+                            <option value={entry.row.assigneeId || "MISSING"}>
+                              {entry.assigneeMissingLabel}
+                            </option>
+                          )}
+                          {data.memberOptions.map((member) => (
+                            <option key={member.id} value={member.id}>
+                              {member.name}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    )}
                     <td>
                       <input
                         aria-label="主页链接"

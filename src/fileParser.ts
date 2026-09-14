@@ -21,6 +21,7 @@ const COLUMN_ALIASES: Record<
     | "archivedAt"
     | "archiveReason"
     | "round"
+    | "assigneeId"
   >,
   string[]
 > = {
@@ -161,6 +162,15 @@ const COLUMN_ALIASES: Record<
     "订单编号",
     "下单号",
   ],
+  assigneeName: [
+    "负责人",
+    "跟进人",
+    "对接人",
+    "所属成员",
+    "assignee",
+    "owner",
+    "responsible",
+  ],
 };
 
 /**
@@ -284,6 +294,9 @@ export function normalizeRecord(
     lastCreatorResponse: pickValue(record, COLUMN_ALIASES.lastCreatorResponse),
     source: normalizeCreatorSource(pickValue(record, COLUMN_ALIASES.source)),
     orderNumber: pickValue(record, COLUMN_ALIASES.orderNumber),
+    // Only the name comes off a spreadsheet. Matching it to a member id is the
+    // app's job at import time, since only it knows who is on the team.
+    assigneeName: pickValue(record, COLUMN_ALIASES.assigneeName),
     followUpHistory: [],
   };
 }

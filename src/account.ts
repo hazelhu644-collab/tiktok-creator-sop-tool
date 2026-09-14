@@ -14,6 +14,11 @@
  */
 import type { Session } from "@supabase/supabase-js";
 
+import {
+  entitlementFrom,
+  PERSONAL_ENTITLEMENT,
+  type Entitlement,
+} from "./entitlement";
 import { getSupabase, accountsConfigured } from "./supabaseClient";
 
 export type AccountProfile = {
@@ -319,6 +324,36 @@ export async function loadProfile(
     approved: Boolean(data?.approved),
     approvedAt: (data?.approved_at as string | null) ?? "",
   };
+}
+
+/**
+ * Which plan this account is on.
+ *
+ * Deliberately a second query rather than two more columns on `loadProfile`.
+ * Supabase fails a `select` that names a column the table does not have, and
+ * `loadProfile` treats any error as "no profile", which reads to the user as
+ * being signed out. A project that has not run the `plan` / `seats` migration
+ * yet must keep opening exactly as it does today — so this asks separately,
+ * and every failure means 个人套餐, which is what every existing buyer has.
+ */
+export async function loadAccountEntitlement(
+  session: Session,
+): Promise<Entitlement> {
+  const supabase = getSupabase();
+  if (!supabase) return PERSONAL_ENTITLEMENT;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("plan, seats")
+    .eq("id", session.user.id)
+    .maybeSingle();
+
+  if (error || !data) return PERSONAL_ENTITLEMENT;
+
+  return entitlementFrom(
+    (data as { plan?: unknown }).plan,
+    (data as { seats?: number | null }).seats ?? null,
+  );
 }
 
 export function accountStateFor(profile: AccountProfile | null): AccountState {

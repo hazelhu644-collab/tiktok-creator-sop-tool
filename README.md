@@ -26,6 +26,8 @@ Built with ChatGPT + Codex for creator collaboration operations.
 - TikTok Creator Marketplace intake as a distinct outreach path
 - Email subject lines, with in-thread follow-ups kept on the original subject
 - FTC disclosure and content-usage clauses in every filming brief
+- Team collaboration: assign creators to members, filter to one person's queue, and record who did each follow-up
+- Two plans — 个人套餐 (one seat) and 团队套餐 (seats set per account) — with every existing purchase staying personal
 - SOP-based collaboration status management
 - Multi-stage creator pipeline
 - Local creator workflow and message generation without required API keys

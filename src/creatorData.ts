@@ -35,6 +35,7 @@ export const CREATOR_TEMPLATE_COLUMNS: Array<{
   { header: "下次跟进日期", key: "nextFollowUpDate" },
   { header: "达人回复", key: "lastCreatorResponse" },
   { header: "达人备注", key: "notes" },
+  { header: "负责人", key: "assigneeName" },
 ];
 
 export type DuplicateCheckResult = {
@@ -235,6 +236,24 @@ export type EditableCreatorField =
   | "lastCreatorResponse"
   | "source"
   | "orderNumber";
+
+/** The minimum a member has to be for a row to record them. */
+export type CreatorAssignee = { id: string; name: string };
+
+/**
+ * Point a row at a member, or at nobody.
+ *
+ * Both fields move together: the id is what the board filters on, the name is
+ * what survives an export and a removed member. Writing one without the other
+ * is what would leave a row saying it belongs to someone it cannot name.
+ */
+export function applyAssignee(
+  row: CreatorRow,
+  assignee: CreatorAssignee | null,
+): CreatorRow {
+  if (!assignee) return { ...row, assigneeId: "", assigneeName: "" };
+  return { ...row, assigneeId: assignee.id, assigneeName: assignee.name };
+}
 
 function getBrowserStorage(): Storage | null {
   if (typeof window === "undefined") return null;

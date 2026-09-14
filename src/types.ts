@@ -40,6 +40,14 @@ export type FollowUpHistoryEntry = {
   scenario?: string;
   message?: string;
   note?: string;
+  /**
+   * Which team member did this. Absent on everything recorded before the team
+   * existed, and on rows imported from a spreadsheet — history from before
+   * there was anyone to name.
+   */
+  actorId?: string;
+  /** Their name as it read at the time, so removing them keeps the history. */
+  actorName?: string;
 };
 
 export type TrackingStatus =
@@ -141,6 +149,17 @@ export type CreatorRow = {
    * the order themselves. Its absence is what the order-number chase keys on.
    */
   orderNumber?: string;
+  /**
+   * Which team member is responsible for this creator. Empty means nobody has
+   * been assigned yet, which is its own state on the board — the boss's inbox,
+   * not a pile anyone may quietly claim.
+   */
+  assigneeId?: string;
+  /**
+   * The assignee's name, carried alongside the id so an exported spreadsheet
+   * and a row whose member was removed both still say who owned it.
+   */
+  assigneeName?: string;
 };
 
 export type Task = CreatorRow & {

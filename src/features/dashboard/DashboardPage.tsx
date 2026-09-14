@@ -146,6 +146,27 @@ export function DashboardPage({ data, uiState, actions }: DashboardPageProps) {
               <option value="Low">低</option>
             </select>
           </label>
+          {data.memberOptions.length > 1 && (
+            <label>
+              负责人
+              <select
+                aria-label="负责人筛选"
+                value={uiState.assigneeFilter}
+                onChange={(event) =>
+                  actions.setAssigneeFilter(event.target.value)
+                }
+              >
+                <option value="ALL">全部</option>
+                <option value="MINE">我负责的</option>
+                <option value="UNASSIGNED">未指派</option>
+                {data.memberOptions.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="checkbox-field">
             <input
               type="checkbox"

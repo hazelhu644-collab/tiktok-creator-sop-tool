@@ -65,6 +65,7 @@ function createProps(): DashboardPageProps {
       hasNextTask: true,
       channelOptions: ["TikTok DM", "Email"],
       messageComposerProps: null,
+      memberOptions: [],
     },
     uiState: {
       onlyCurrentCreator: false,
@@ -73,6 +74,7 @@ function createProps(): DashboardPageProps {
       creatorSearchStatus: "",
       showArchivedCollaborations: false,
       urgency: "All",
+      assigneeFilter: "ALL",
       showProcessedToday: false,
       selectedCreatorId: "creator-1",
       channel: "TikTok DM",
@@ -91,6 +93,7 @@ function createProps(): DashboardPageProps {
       locateCreator: vi.fn(),
       setShowArchivedCollaborations: vi.fn(),
       setUrgency: vi.fn(),
+      setAssigneeFilter: vi.fn(),
       setShowProcessedToday: vi.fn(),
       selectCreator: vi.fn(),
       setChannel: vi.fn(),
