@@ -288,7 +288,8 @@ const navIcons: Record<ModuleKey, string> = {
  */
 const navGroups: Array<{ label: string; keys: ModuleKey[] }> = [
   { label: "每日跟进", keys: ["dashboard", "followup"] },
-  { label: "达人管理", keys: ["creators", "rounds", "samples"] },
+  { label: "数据库", keys: ["creators"] },
+  { label: "达人管理", keys: ["rounds", "samples"] },
   { label: "内容与投放", keys: ["templates", "review", "ads"] },
   { label: "系统设置", keys: ["team", "settings"] },
 ];
@@ -5065,7 +5066,12 @@ function App() {
         </div>
         <nav aria-label="主导航">
           {navGroups.map((group) => (
-            <div className="nav-group" key={group.label}>
+            <div
+              className="nav-group"
+              key={group.label}
+              role="group"
+              aria-label={group.label}
+            >
               <p className="nav-group-label">{group.label}</p>
               {group.keys.map((key) => {
                 const item = navItems.find((entry) => entry.key === key);

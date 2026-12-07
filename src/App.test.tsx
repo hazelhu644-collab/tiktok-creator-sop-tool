@@ -146,6 +146,10 @@ describe("operations workbench navigation and dashboard", () => {
     expect(navText.indexOf("达人数据库")).toBeLessThan(
       navText.indexOf("沟通话术模板"),
     );
+    const database = screen.getByRole("group", { name: "数据库" });
+    expect(within(database).getAllByRole("button")).toEqual([
+      within(database).getByRole("button", { name: /达人数据库/ }),
+    ]);
   });
 
   it("shows the eight Dashboard metric cards and a priority todo list", () => {
