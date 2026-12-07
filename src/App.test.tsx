@@ -116,7 +116,7 @@ describe("operations workbench navigation and dashboard", () => {
 
     await goTo(user, /达人跟进中心/);
     expect(
-      screen.getByRole("heading", { name: "今日工作台" }),
+      screen.getByRole("heading", { name: "达人跟进中心" }),
     ).toBeInTheDocument();
 
     await goTo(user, /内容审核/);
@@ -152,7 +152,8 @@ describe("operations workbench navigation and dashboard", () => {
     ]);
   });
 
-  it("shows the eight Dashboard metric cards and a priority todo list", () => {
+  it("shows the eight Dashboard metric cards and a priority todo list", async () => {
+    const user = userEvent.setup();
     seedCreators([
       creatorRow({
         id: "invite",
@@ -255,6 +256,8 @@ describe("operations workbench navigation and dashboard", () => {
       ),
     ).toEqual(expectedCardOrder);
 
+    expect(screen.queryByTestId("creator-queue")).not.toBeInTheDocument();
+    await goTo(user, /达人跟进中心/);
     expect(
       screen.getByRole("heading", { name: "今日待处理达人队列" }),
     ).toBeInTheDocument();
@@ -519,11 +522,13 @@ describe("operations workbench navigation and dashboard", () => {
       ).toBeDisabled(),
     );
 
+    await goTo(user, /今日工作台/);
     await user.click(screen.getByRole("button", { name: /合作完成数量1/ }));
     expect(screen.getByTestId("creator-queue")).toHaveTextContent(
       "history_completed_creator",
     );
 
+    await goTo(user, /今日工作台/);
     await user.click(screen.getByRole("button", { name: /合作失败数量1/ }));
     expect(screen.getByTestId("creator-queue")).toHaveTextContent(
       "history_failed_creator",
@@ -558,7 +563,7 @@ describe("operations workbench navigation and dashboard", () => {
     },
   );
 
-  it("keeps overview card clicks on 今日工作台 and reveals processed creators from the processed card", async () => {
+  it("opens the follow-up page with the pending or processed queue from the overview", async () => {
     vi.setSystemTime(new Date("2026-06-11T10:00:00Z"));
     const user = userEvent.setup();
     seedCreators([
@@ -584,7 +589,7 @@ describe("operations workbench navigation and dashboard", () => {
       screen.getByRole("button", { name: /今日待跟进达人数量/ }),
     );
     expect(
-      screen.getByRole("heading", { name: "今日工作台" }),
+      screen.getByRole("heading", { name: "达人跟进中心" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "今日待处理达人队列" }),
@@ -596,11 +601,16 @@ describe("operations workbench navigation and dashboard", () => {
       "handled_creator",
     );
 
+    expect(
+      screen.queryByRole("region", { name: "今日概览" }),
+    ).not.toBeInTheDocument();
+
+    await goTo(user, /今日工作台/);
     await user.click(
       screen.getByRole("button", { name: /今日已处理达人人数/ }),
     );
     expect(
-      screen.getByRole("heading", { name: "今日工作台" }),
+      screen.getByRole("heading", { name: "达人跟进中心" }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("显示今日已处理")).toBeChecked();
     expect(screen.getByTestId("creator-queue")).toHaveTextContent(
@@ -622,6 +632,7 @@ describe("operations workbench navigation and dashboard", () => {
     ]);
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
     const editableChannelSelectors = screen.getAllByLabelText("联系渠道");
     expect(editableChannelSelectors).toHaveLength(1);
     await user.selectOptions(
@@ -670,6 +681,7 @@ describe("operations workbench navigation and dashboard", () => {
     ]);
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
 
     expect(screen.getByTestId("creator-queue")).toHaveTextContent(
       "fountain_creator",
@@ -678,14 +690,16 @@ describe("operations workbench navigation and dashboard", () => {
       "comb_creator",
     );
 
-    await user.selectOptions(
-      screen.getAllByLabelText("当前产品项目")[0],
+    await goTo(user, /今日工作台/);
+    await user.click(
+      screen.getByRole("button", { name: /Pet Fountain1 位达人/ }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "达人跟进中心" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("当前产品项目")).toHaveDisplayValue(
       "Pet Fountain",
     );
-
-    expect(
-      screen.getByRole("button", { name: /今日待跟进达人数量1Pet Fountain/ }),
-    ).toBeInTheDocument();
     expect(screen.getByTestId("creator-queue")).toHaveTextContent(
       "fountain_creator",
     );
@@ -727,6 +741,7 @@ describe("operations workbench navigation and dashboard", () => {
     ]);
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
     await user.selectOptions(screen.getByLabelText("选择达人"), "first");
 
     expect(screen.queryByTestId("creator-queue")).not.toBeInTheDocument();
@@ -747,7 +762,7 @@ describe("operations workbench navigation and dashboard", () => {
     );
   });
 
-  it("clicking an overview card stays on Today Workbench and filters the processing queue", async () => {
+  it("opens the follow-up center with the matching queue when an overview card is clicked", async () => {
     const user = userEvent.setup();
     seedCreators([
       creatorRow({
@@ -771,7 +786,7 @@ describe("operations workbench navigation and dashboard", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "今日工作台" }),
+      screen.getByRole("heading", { name: "达人跟进中心" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "达人数据库" }),
@@ -787,8 +802,10 @@ describe("operations workbench navigation and dashboard", () => {
     );
   });
 
-  it("shows an actionable empty state when there are no todo items", () => {
+  it("shows an actionable empty state when there are no todo items", async () => {
+    const user = userEvent.setup();
     render(<App />);
+    await goTo(user, /达人跟进中心/);
 
     expect(screen.getByText("暂无待处理达人。")).toBeInTheDocument();
     expect(
@@ -1112,7 +1129,8 @@ describe("creator database redesigned table", () => {
     });
   });
 
-  it("keeps multi-sample creator rows separate in the workbench and current panel", () => {
+  it("keeps multi-sample creator rows separate in the workbench and current panel", async () => {
+    const user = userEvent.setup();
     seedCreators([
       creatorRow({
         id: "brush",
@@ -1133,6 +1151,7 @@ describe("creator database redesigned table", () => {
     ]);
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
 
     expect(
       screen.getAllByText(/Pet Brush|Cat Teaser Wand/).length,
@@ -1442,10 +1461,10 @@ describe("templates, follow-up, samples, review, and ads modules", () => {
     ]);
 
     render(<App />);
-    await goTo(user, /达人跟进中心/);
     expect(
       screen.getByRole("button", { name: /今日待跟进达人数量2/ }),
     ).toBeInTheDocument();
+    await goTo(user, /达人跟进中心/);
     expect(
       screen.getByRole("button", { name: "发布 1 条视频" }),
     ).toBeInTheDocument();
@@ -1471,9 +1490,11 @@ describe("templates, follow-up, samples, review, and ads modules", () => {
         note: "已记录达人发布 1 条视频，当前进度 1/2。",
       });
     });
+    await goTo(user, /今日工作台/);
     expect(
       screen.getByRole("button", { name: /今日已处理达人人数1/ }),
     ).toBeInTheDocument();
+    await goTo(user, /达人跟进中心/);
     expect(
       screen.queryByTestId("creator-queue")?.textContent ?? "",
     ).not.toContain("video_one_creator");
@@ -1503,6 +1524,7 @@ describe("templates, follow-up, samples, review, and ads modules", () => {
         note: "今日合作完成。",
       });
     });
+    await goTo(user, /今日工作台/);
     expect(
       screen.getByRole("button", { name: /今日已处理达人人数1/ }),
     ).toBeInTheDocument();
@@ -1594,6 +1616,7 @@ describe("templates, follow-up, samples, review, and ads modules", () => {
       }),
     ]);
     render(<App />);
+    await goTo(user, /达人跟进中心/);
     // The four prompts are one inline form now.
     await user.click(screen.getByRole("button", { name: "手动更新视频进度" }));
     await user.clear(screen.getByLabelText("视频进度"));
@@ -3651,6 +3674,7 @@ describe("regressions found in the deep pass over the deployed build", () => {
     );
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
     await user.click(
       screen.getAllByRole("button", {
         name: "根据上方重点生成英文回复",
@@ -3697,6 +3721,7 @@ describe("regressions found in the deep pass over the deployed build", () => {
     );
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
     await user.click(
       screen.getAllByRole("button", {
         name: "根据上方重点生成英文回复",
@@ -3757,6 +3782,7 @@ describe("regressions found in the deep pass over the deployed build", () => {
     ]);
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
 
     // The explanation under the generated script names Instagram, not TikTok.
     const explanation = await screen.findByText(/这条消息用于/);
@@ -3809,7 +3835,8 @@ describe("regressions found in the deep pass over the deployed build", () => {
 });
 
 describe("P2 details from the deep pass", () => {
-  it("offers the DeepSeek reply button once, in the column that has the 重点 field", () => {
+  it("offers the DeepSeek reply button once, in the column that has the 重点 field", async () => {
+    const user = userEvent.setup();
     seedTikTokCampaignFor("智能宠物饮水机");
     seedCreators([
       creatorRow({
@@ -3822,6 +3849,7 @@ describe("P2 details from the deep pass", () => {
     ]);
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
 
     // There were two, wired to the same handler; the one in the 达人回复 column
     // pointed at a field that lives in the other column.
@@ -3844,6 +3872,7 @@ describe("P2 details from the deep pass", () => {
     ]);
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
     await user.click(screen.getByRole("button", { name: "标记为已发送" }));
 
     await waitFor(() =>
@@ -3919,6 +3948,7 @@ describe("P2 details from the deep pass", () => {
     ]);
 
     render(<App />);
+    await goTo(user, /达人跟进中心/);
     await user.click(screen.getByRole("button", { name: "手动更新视频进度" }));
 
     expect(prompt).not.toHaveBeenCalled();
@@ -4141,6 +4171,7 @@ describe("team collaboration", () => {
     saveTeam({ ...team, currentMemberId: employeeId });
     seedCreators([creatorRow({ id: "a", username: "alpha_creator" })]);
     render(<App />);
+    await goTo(user, /达人跟进中心/);
 
     await user.click(screen.getByRole("button", { name: "生成话术" }));
     await user.click(screen.getByRole("button", { name: "标记为已发送" }));
