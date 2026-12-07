@@ -86,6 +86,7 @@ import type {
   CampaignStoreCleanupView,
 } from "./features/campaigns/campaignSettingsTypes";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
+import { FollowupPage } from "./features/dashboard/FollowupPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { RoundReviewPage } from "./features/rounds/RoundReviewPage";
 import type { RoundSummary } from "./features/rounds/roundReviewTypes";
@@ -249,7 +250,8 @@ const navIcons: Record<ModuleKey, string> = {
  */
 const navGroups: Array<{ label: string; keys: ModuleKey[] }> = [
   { label: "每日跟进", keys: ["dashboard", "followup"] },
-  { label: "达人管理", keys: ["creators", "rounds", "samples"] },
+  { label: "数据库", keys: ["creators"] },
+  { label: "合作流程", keys: ["rounds", "samples"] },
   { label: "内容与投放", keys: ["templates", "review", "ads"] },
   { label: "系统设置", keys: ["settings"] },
 ];
@@ -265,7 +267,7 @@ function sectionLabelFor(moduleKey: ModuleKey): string {
 
 const navItems: Array<{ key: ModuleKey; label: string; helper: string }> = [
   { key: "dashboard", label: "今日工作台", helper: "产品优先日常跟进" },
-  { key: "followup", label: "达人跟进中心", helper: "同工作台处理队列" },
+  { key: "followup", label: "达人跟进中心", helper: "筛选达人、处理跟进" },
   { key: "creators", label: "达人数据库", helper: "搜索、筛选、批量更新" },
   { key: "rounds", label: "轮次复盘", helper: "历史轮次与未完成达人" },
   { key: "samples", label: "样品追踪", helper: "物流与到货跟进" },
@@ -1003,7 +1005,6 @@ function App() {
   const [showArchivedProducts, setShowArchivedProducts] = useState(false);
   const [creatorSearchStatus, setCreatorSearchStatus] = useState("");
   const [lastProcessingResult, setLastProcessingResult] = useState("");
-  const queueRef = useRef<HTMLElement | null>(null);
   const currentCreatorRef = useRef<HTMLDivElement | null>(null);
   const messageAreaRef = useRef<HTMLDivElement | null>(null);
 
@@ -1400,15 +1401,6 @@ function App() {
             index > currentTaskIndex && task.id !== selectedTask?.id,
         )
       : filteredTasks[0];
-
-  function scrollToQueue() {
-    window.requestAnimationFrame(() =>
-      queueRef.current?.scrollIntoView?.({
-        behavior: "smooth",
-        block: "start",
-      }),
-    );
-  }
 
   function scrollToCurrentCreator() {
     window.requestAnimationFrame(() =>
@@ -2272,28 +2264,23 @@ function App() {
     setToast({ tone: "success", text: "达人合作已恢复到 active workflow。" });
   }
 
-  function handleDashboardCardClick(card: (typeof dashboardCards)[number]) {
-    goToModule("dashboard");
-    setWorkbenchFilter({ key: card.filterKey, label: card.label });
+  function openFollowup(card?: DashboardMetricCardView) {
+    goToModule("followup");
+    setWorkbenchFilter(
+      card ? { key: card.filterKey, label: card.label } : null,
+    );
     setFollowupSearch("");
+    setCreatorSearchStatus("");
     setFollowupUrgency("All");
-    setShowProcessedToday(card.filterKey === "processed_today");
+    setShowProcessedToday(
+      Boolean(card && card.filterKey !== "follow_up_today"),
+    );
     setOnlyCurrentCreator(false);
     setIsQueueExpanded(true);
-    const cardTaskSource =
-      card.filterKey === "published_video" ||
-      card.filterKey === "completed" ||
-      card.filterKey === "failed"
-        ? historicalTasks
-        : tasks;
-    const firstMatch = cardTaskSource.find((task) =>
-      matchesWorkbenchFilter(task, card.filterKey),
-    );
-    setSelectedCreatorId(firstMatch?.id ?? "");
+    setSelectedCreatorId("");
     setMessageOverride(null);
     setMessageVariantIndex(0);
     setShowNextCreatorPrompt(false);
-    scrollToQueue();
   }
 
   function ensureCampaign(
@@ -3249,6 +3236,24 @@ function App() {
           campaignCards: dashboardCampaignCards,
           metricCards: dashboardCards,
           selectedCampaignName,
+        }}
+        actions={{
+          openCreatorDatabase: () => goToModule("creators"),
+          selectCampaignCard: (value) => {
+            setSelectedCampaign(value);
+            openFollowup();
+          },
+          selectMetricCard: openFollowup,
+        }}
+      />
+    );
+  }
+
+  function renderFollowup() {
+    return (
+      <FollowupPage
+        data={{
+          selectedCampaignName,
           workbenchFilterLabel: workbenchFilter?.label ?? "",
           highestPendingCount,
           queueItems: dashboardQueueItems,
@@ -3268,13 +3273,9 @@ function App() {
           selectedCreatorId: selectedTask?.id ?? "",
           channel,
           historicalReadOnly: isHistoricalReadOnly,
-          queueRef,
           currentCreatorRef,
         }}
         actions={{
-          openCreatorDatabase: () => goToModule("creators"),
-          selectCampaignCard: setSelectedCampaign,
-          selectMetricCard: handleDashboardCardClick,
           toggleOnlyCurrentCreator: () =>
             setOnlyCurrentCreator((value) => !value),
           clearWorkbenchFilter: () => {
@@ -3730,10 +3731,6 @@ function App() {
         </section>
       </>
     );
-  }
-
-  function renderFollowup() {
-    return renderDashboard();
   }
 
   function reviewChecklistForRow(row: CreatorRow) {
@@ -4681,7 +4678,12 @@ function App() {
         </div>
         <nav aria-label="主导航">
           {navGroups.map((group) => (
-            <div className="nav-group" key={group.label}>
+            <div
+              className="nav-group"
+              key={group.label}
+              role="group"
+              aria-label={group.label}
+            >
               <p className="nav-group-label">{group.label}</p>
               {group.keys.map((key) => {
                 const item = navItems.find((entry) => entry.key === key);
