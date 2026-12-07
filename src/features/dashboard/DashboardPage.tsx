@@ -42,28 +42,31 @@ export function DashboardPage({ data, actions }: OverviewProps) {
 
   return (
     <div className="dashboard-overview">
-      <div className="overview-heading page-header">
-        <div>
-          <p className="eyebrow">每日跟进</p>
-          <h1>今日工作台</h1>
-        </div>
-        <button
-          type="button"
-          className="secondary"
-          onClick={actions.openCreatorDatabase}
-        >
-          打开达人数据库
-        </button>
-      </div>
-
       <section className="overview-hero" aria-label="今日概览">
         <div className="overview-hero-copy">
-          <p className="overview-scope">{selectedCampaignName}</p>
-          <h2>今日跟进进度</h2>
-          <p>查看还需联系的达人，或回看今天已处理的记录。</p>
+          <p className="overview-scope">
+            <span aria-hidden="true">✦</span> {selectedCampaignName}
+          </p>
+          <h1>今日工作台</h1>
+          <p className="overview-intro">
+            先看看谁在等回复，把今天的合作往前推进一点。
+          </p>
+          <div className="overview-daily-metrics">
+            {dailyMetrics.map(renderMetric)}
+          </div>
+          <button
+            type="button"
+            className="secondary overview-database-link"
+            onClick={actions.openCreatorDatabase}
+          >
+            打开达人数据库 <span aria-hidden="true">↗</span>
+          </button>
         </div>
-        <div className="overview-daily-metrics">
-          {dailyMetrics.map(renderMetric)}
+        <div className="overview-photo">
+          <img src="/creator-studio.jpg" alt="" width="840" height="560" />
+          <span className="overview-photo-sticker" aria-hidden="true">
+            ✦
+          </span>
         </div>
       </section>
 
