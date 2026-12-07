@@ -7,17 +7,17 @@
 
        The pair is deliberately unequal — different radii, different stroke
        weights, set on a diagonal — so it fills a square frame and keeps some
-       movement. Warm palette: the brand is called Hazel, which is a colour. -->
+       movement. The brighter blue ring carries the interface accent. -->
   <style>
-    .panel { fill: #faf7f3; }
-    .ink   { stroke: #1f1b18; }
-    .warm  { stroke: #c1844f; }
-    .gap   { stroke: #faf7f3; }
+    .panel { fill: #edf3fb; }
+    .ink   { stroke: #10254b; }
+    .warm  { stroke: #3d7be8; }
+    .gap   { stroke: #edf3fb; }
     @media (prefers-color-scheme: dark) {
-      .panel { fill: #181614; }
-      .ink   { stroke: #f4f1ed; }
-      .warm  { stroke: #d69e69; }
-      .gap   { stroke: #181614; }
+      .panel { fill: #152239; }
+      .ink   { stroke: #eef4ff; }
+      .warm  { stroke: #8db5ff; }
+      .gap   { stroke: #152239; }
     }
   </style>
   <rect class="panel" width="100" height="100" rx="25"/>

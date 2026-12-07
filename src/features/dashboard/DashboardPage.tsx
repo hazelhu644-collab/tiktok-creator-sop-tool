@@ -14,84 +14,137 @@ type OverviewProps = {
 export function DashboardPage({ data, actions }: OverviewProps) {
   const { campaignCards, metricCards, selectedCampaignName } = data;
 
+  const dailyMetrics = metricCards.filter(
+    ({ filterKey }) =>
+      filterKey === "follow_up_today" || filterKey === "processed_today",
+  );
+  const operationalMetrics = metricCards.filter(
+    (card) => !dailyMetrics.includes(card),
+  );
+
+  function renderMetric(card: (typeof metricCards)[number]) {
+    return (
+      <button
+        type="button"
+        key={card.filterKey}
+        className="metric-card"
+        onClick={() => actions.selectMetricCard(card)}
+      >
+        <span className="metric-label">{card.label}</span>
+        <strong>{card.value}</strong>
+        <span className="metric-arrow" aria-hidden="true">
+          ↗
+        </span>
+        <small>{selectedCampaignName}</small>
+      </button>
+    );
+  }
+
   return (
-    <>
-      <div className="page-header">
+    <div className="dashboard-overview">
+      <div className="overview-heading page-header">
         <div>
           <p className="eyebrow">每日跟进</p>
           <h1>今日工作台</h1>
-          <p>选择统计卡片或产品项目，打开对应的达人跟进队列。</p>
         </div>
-        <button type="button" onClick={actions.openCreatorDatabase}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={actions.openCreatorDatabase}
+        >
           打开达人数据库
         </button>
       </div>
-      <section className="dashboard-grid" aria-label="今日概览">
-        {metricCards.map((card) => (
-          <button
-            type="button"
-            key={card.label}
-            className="metric-card"
-            onClick={() => actions.selectMetricCard(card)}
-          >
-            <span>{card.label}</span>
-            <strong>{card.value}</strong>
-            <small>{selectedCampaignName}</small>
-          </button>
-        ))}
+
+      <section className="overview-hero" aria-label="今日概览">
+        <div className="overview-hero-copy">
+          <p className="overview-scope">{selectedCampaignName}</p>
+          <h2>今日跟进进度</h2>
+          <p>查看还需联系的达人，或回看今天已处理的记录。</p>
+        </div>
+        <div className="overview-daily-metrics">
+          {dailyMetrics.map(renderMetric)}
+        </div>
       </section>
-      <section className="campaign-overview">
-        <div className="section-heading">
-          <div>
-            <h2>产品项目概览</h2>
-            <p className="muted">
-              按产品 Campaign 分离达人、样品、视频履约和失败风险。
-            </p>
+
+      <div className="overview-content">
+        <section className="campaign-overview">
+          <div className="section-heading">
+            <div>
+              <h2>产品项目概览</h2>
+              <p className="muted">
+                按产品查看合作进度，点击项目打开跟进队列。
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="campaign-card-grid">
-          {campaignCards.map((campaign) => (
-            <button
-              type="button"
-              key={campaign.value}
-              className="campaign-card"
-              aria-label={campaign.ariaLabel}
-              onClick={() => actions.selectCampaignCard(campaign.value)}
-            >
-              <span className="product-badge">{campaign.label}</span>
-              <strong>
-                总合作记录 / 总达人数：{campaign.creatorCount} 位达人
-              </strong>
-              <div className="campaign-metrics">
-                <span>
-                  进行中 <b>{campaign.activeCount}</b>
-                </span>
-                <span>
-                  今日需跟进 <b>{campaign.todayFollowUp}</b>
-                </span>
-                <span>
-                  高优先级 <b>{campaign.highPriority}</b>
-                </span>
-                <span>
-                  样品运输中 <b>{campaign.inTransit}</b>
-                </span>
-                <span>
-                  到货待拍 <b>{campaign.deliveredPending}</b>
-                </span>
-                <span>
-                  已发布视频 <b>{campaign.postedVideos}</b>
-                </span>
-                <span>
-                  已完成 <b>{campaign.completed}</b>
-                </span>
-                <span>
-                  已失败 <b>{campaign.failed}</b>
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
-    </>
+          <div className="campaign-card-grid">
+            {campaignCards.map((campaign) => (
+              <button
+                type="button"
+                key={campaign.value}
+                className="campaign-card"
+                aria-label={campaign.ariaLabel}
+                onClick={() => actions.selectCampaignCard(campaign.value)}
+              >
+                <div className="campaign-card-heading">
+                  <div>
+                    <strong>{campaign.label}</strong>
+                    <span>
+                      总合作记录 / 总达人数：{campaign.creatorCount} 位达人
+                    </span>
+                  </div>
+                  <span className="campaign-card-arrow" aria-hidden="true">
+                    ↗
+                  </span>
+                </div>
+                <div className="campaign-metrics campaign-metrics-primary">
+                  <span>
+                    今日需跟进 <b>{campaign.todayFollowUp}</b>
+                  </span>
+                  <span>
+                    高优先级 <b>{campaign.highPriority}</b>
+                  </span>
+                  <span>
+                    样品运输中 <b>{campaign.inTransit}</b>
+                  </span>
+                  <span>
+                    到货待拍 <b>{campaign.deliveredPending}</b>
+                  </span>
+                </div>
+                <div className="campaign-metrics campaign-metrics-footer">
+                  <span>
+                    进行中 <b>{campaign.activeCount}</b>
+                  </span>
+                  <span>
+                    已发布视频 <b>{campaign.postedVideos}</b>
+                  </span>
+                  <span>
+                    已完成 <b>{campaign.completed}</b>
+                  </span>
+                  <span>
+                    已失败 <b>{campaign.failed}</b>
+                  </span>
+                </div>
+              </button>
+            ))}
+            {campaignCards.length === 0 && (
+              <div className="empty-state">当前范围暂无产品项目</div>
+            )}
+          </div>
+        </section>
+
+        <section className="overview-operations" aria-label="运营指标">
+          <div className="section-heading">
+            <div>
+              <h2>运营指标</h2>
+              <p className="muted">从样品寄送到视频发布的合作状态。</p>
+            </div>
+          </div>
+          <div className="dashboard-grid">
+            {operationalMetrics.map(renderMetric)}
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }
