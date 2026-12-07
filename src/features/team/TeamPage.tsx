@@ -1,7 +1,18 @@
 import type { TeamPageProps } from "./teamTypes";
 
+/** "12:03" rather than a full ISO string, which nobody reads as a time. */
+function syncedAtLabel(syncedAt: string | undefined): string {
+  if (!syncedAt) return "";
+  const when = new Date(syncedAt);
+  if (Number.isNaN(when.getTime())) return "";
+  return when.toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function TeamPage({ data, uiState, actions }: TeamPageProps) {
-  const { seats, canManageMembers } = data;
+  const { seats, canManageMembers, sync } = data;
 
   return (
     <>
@@ -38,10 +49,79 @@ export function TeamPage({ data, uiState, actions }: TeamPageProps) {
             </select>
           </label>
         </div>
+        {/* This paragraph has to track reality: before sync, the permissions
+            are a division of labour; with sync on, 查看全部达人 is a rule the
+            database keeps. Saying the stronger thing while it is not yet true
+            would be the worst of the two. */}
         <p className="muted">
-          现阶段达人数据还存在各自的浏览器里，这里的权限决定每个人看到和能点什么，
-          还不是账号级别的强制隔离。云端同步上线后，同一份数据才会真正多人共用。
+          {sync.state === "synced"
+            ? "达人数据已经在云端共用，「查看全部达人」由数据库强制，关掉之后他在任何设备上都取不到别人的达人。其余权限仍然是界面上的分工。"
+            : "达人数据还只存在这台电脑上，这里的权限决定每个人看到和能点什么，还不是账号级别的强制隔离。登录账号并开启云端同步后，同一份数据才会真正多人共用。"}
         </p>
+      </section>
+
+      <section className="panel compact-panel">
+        <div className="section-heading">
+          <div>
+            <h2>云端同步</h2>
+            <p className="muted">
+              {sync.state === "synced"
+                ? `${sync.message}${syncedAtLabel(sync.syncedAt) ? ` · ${syncedAtLabel(sync.syncedAt)}` : ""}`
+                : sync.message}
+            </p>
+          </div>
+          {sync.state !== "off" && sync.state !== "needs-choice" && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={actions.syncNow}
+              disabled={sync.state === "syncing"}
+            >
+              {sync.state === "syncing" ? "同步中…" : "立即同步"}
+            </button>
+          )}
+        </div>
+
+        {sync.state === "needs-choice" && (
+          <div className="inline-warning">
+            <strong>第一次同步，需要你决定用哪一份数据。</strong>
+            <span>
+              这台电脑有 {data.localCreatorCount} 条达人，团队云端也有数据。
+              两边没有共同的起点，自动合并会拼出一份谁都没有过的名单，所以这一步必须你来定。
+              <strong>先导出一份 CSV 备份再决定。</strong>
+            </span>
+            <button
+              type="button"
+              className="secondary"
+              onClick={actions.exportBackup}
+            >
+              先导出 CSV 备份
+            </button>
+            <button type="button" onClick={actions.uploadLocalAsStart}>
+              用本机数据作为团队起点
+            </button>
+            <button
+              type="button"
+              className="secondary danger"
+              onClick={actions.adoptCloudAsStart}
+            >
+              用团队云端数据替换本机
+            </button>
+          </div>
+        )}
+
+        {sync.state === "offline" && (
+          <p className="muted">
+            改动都留在这台电脑上，不会丢。网络恢复后会自动补传。
+          </p>
+        )}
+
+        {sync.state === "synced" && Boolean(sync.conflicts) && (
+          <p className="warning-text">
+            有 {sync.conflicts} 条记录同时被两个人改过，保留了较新的那一版。
+            如果结果不对，在达人数据库里翻一下跟进历史。
+          </p>
+        )}
       </section>
 
       <section className="panel compact-panel">
@@ -90,14 +170,14 @@ export function TeamPage({ data, uiState, actions }: TeamPageProps) {
               />
             </label>
             <label>
-              邮箱（可选）
+              邮箱（开云端同步时必填）
               <input
                 aria-label="成员邮箱"
                 value={uiState.newMemberEmail}
                 onChange={(event) =>
                   actions.setNewMemberEmail(event.target.value)
                 }
-                placeholder="云端同步上线后用来发邀请"
+                placeholder="他注册账号用的邮箱，用来认领席位"
               />
             </label>
             <div className="inline-actions">

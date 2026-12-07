@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DashboardPage } from "./DashboardPage";
+import { FollowupPage } from "./FollowupPage";
 import type { DashboardPageProps } from "./dashboardTypes";
 import type { MessageComposerProps } from "../messaging/messageComposerTypes";
 
@@ -79,7 +80,6 @@ function createProps(): DashboardPageProps {
       selectedCreatorId: "creator-1",
       channel: "TikTok DM",
       historicalReadOnly: false,
-      queueRef: createRef<HTMLElement>(),
       currentCreatorRef: createRef<HTMLDivElement>(),
     },
     actions: {
@@ -186,7 +186,7 @@ function createMessageComposerProps(): MessageComposerProps {
 }
 
 describe("DashboardPage", () => {
-  it("renders the existing Dashboard overview, queue, and current creator", () => {
+  it("renders metrics and products separately from the follow-up queue", () => {
     render(<DashboardPage {...createProps()} />);
 
     expect(
@@ -201,6 +201,17 @@ describe("DashboardPage", () => {
     expect(
       screen.getByRole("button", { name: /今日待跟进达人数量1Pet Brush/ }),
     ).toBeInTheDocument();
+    expect(screen.queryByTestId("creator-queue")).not.toBeInTheDocument();
+  });
+
+  it("renders the follow-up queue and current creator", () => {
+    render(<FollowupPage {...createProps()} />);
+    expect(
+      screen.getByRole("heading", { name: "达人跟进中心" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "今日概览" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId("creator-queue")).toHaveTextContent(
       "@alpha_creator",
     );
@@ -209,7 +220,7 @@ describe("DashboardPage", () => {
     );
   });
 
-  it("forwards controlled dashboard, queue, and creator selection callbacks", async () => {
+  it("forwards product and metric selections from the dashboard", async () => {
     const user = userEvent.setup();
     const props = createProps();
     render(<DashboardPage {...props} />);
@@ -225,6 +236,12 @@ describe("DashboardPage", () => {
     expect(props.actions.selectMetricCard).toHaveBeenCalledWith(
       props.data.metricCards[0],
     );
+  });
+
+  it("forwards search, urgency, and creator selection from follow-up", async () => {
+    const user = userEvent.setup();
+    const props = createProps();
+    render(<FollowupPage {...props} />);
 
     fireEvent.change(screen.getByLabelText("搜索队列"), {
       target: { value: "alpha" },
@@ -242,7 +259,7 @@ describe("DashboardPage", () => {
   it("renders collapsed and filtered empty queue states", () => {
     const props = createProps();
     const { rerender } = render(
-      <DashboardPage
+      <FollowupPage
         {...{
           ...props,
           uiState: {
@@ -257,7 +274,7 @@ describe("DashboardPage", () => {
     expect(screen.getByText("达人队列已收起。")).toBeInTheDocument();
 
     rerender(
-      <DashboardPage
+      <FollowupPage
         {...{
           ...props,
           data: {
@@ -287,7 +304,7 @@ describe("DashboardPage", () => {
       ],
     };
     render(
-      <DashboardPage
+      <FollowupPage
         {...{
           ...props,
           data: { ...props.data, selectedCreator },
@@ -315,7 +332,7 @@ describe("DashboardPage", () => {
   it("composes the existing message composer and keeps historical helper copy", () => {
     const props = createProps();
     const { rerender } = render(
-      <DashboardPage
+      <FollowupPage
         {...{
           ...props,
           data: {
@@ -331,7 +348,7 @@ describe("DashboardPage", () => {
     ).toBeInTheDocument();
 
     rerender(
-      <DashboardPage
+      <FollowupPage
         {...{
           ...props,
           data: {

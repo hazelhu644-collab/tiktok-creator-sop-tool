@@ -94,7 +94,6 @@ export type DashboardUiState = {
   selectedCreatorId: string;
   channel: Channel;
   historicalReadOnly: boolean;
-  queueRef: RefObject<HTMLElement | null>;
   currentCreatorRef: RefObject<HTMLDivElement | null>;
 };
 

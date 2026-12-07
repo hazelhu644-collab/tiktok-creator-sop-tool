@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountMenu } from "./AccountMenu";
 import type { AccountProfile } from "../../account";
+import type { SyncStatus } from "../../cloud/cloudSync";
 
 const signOut = vi.hoisted(() => vi.fn(async () => undefined));
 const changePassword = vi.hoisted(() =>
@@ -36,8 +37,11 @@ function createProps(
     profile: profile(),
     demoMode: false,
     theme: "system" as const,
+    sync: { state: "off", message: "未开启云端同步" } as SyncStatus,
     onThemeChange: vi.fn(),
     onSignedOut: vi.fn(),
+    onSyncNow: vi.fn(),
+    onOpenTeam: vi.fn(),
     ...overrides,
   };
 }
@@ -136,6 +140,71 @@ describe("AccountMenu", () => {
     expect(
       within(group).getByRole("radio", { name: "跟随系统" }),
     ).not.toBeChecked();
+  });
+
+  describe("the sync line", () => {
+    it("says nothing at all when syncing does not apply", async () => {
+      const user = userEvent.setup();
+      render(<AccountMenu {...createProps()} />);
+      await user.click(
+        screen.getByRole("button", { name: /buyer@example\.com/ }),
+      );
+
+      expect(screen.queryByText("云端同步")).toBeNull();
+      expect(screen.queryByRole("button", { name: "立即同步" })).toBeNull();
+    });
+
+    it("answers 'is my work saved' without opening another page", async () => {
+      const user = userEvent.setup();
+      const props = createProps({
+        sync: {
+          state: "synced",
+          message: "已同步",
+          syncedAt: "2026-09-14T04:03:00.000Z",
+        },
+      });
+      render(<AccountMenu {...props} />);
+      await user.click(
+        screen.getByRole("button", { name: /buyer@example\.com/ }),
+      );
+
+      expect(screen.getByText(/已同步 · /)).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "立即同步" }));
+      expect(props.onSyncNow).toHaveBeenCalledTimes(1);
+    });
+
+    it("marks the trigger when something needs a person, in words too", () => {
+      render(
+        <AccountMenu
+          {...createProps({
+            sync: { state: "offline", message: "连不上服务器" },
+          })}
+        />,
+      );
+
+      // Colour alone would be no signal at all to some people.
+      expect(screen.getByLabelText("离线，改动还没上传")).toBeInTheDocument();
+    });
+
+    it("sends the first-run choice to the page that can explain it", async () => {
+      const user = userEvent.setup();
+      const props = createProps({
+        sync: { state: "needs-choice", message: "第一次同步要你决定" },
+      });
+      render(<AccountMenu {...props} />);
+      await user.click(
+        screen.getByRole("button", { name: /buyer@example\.com/ }),
+      );
+
+      expect(screen.getByLabelText("云端同步等你选择")).toBeInTheDocument();
+      // The choice itself is not duplicated here; there is no room to say
+      // what is being chosen between.
+      expect(screen.queryByRole("button", { name: "立即同步" })).toBeNull();
+      await user.click(
+        screen.getByRole("button", { name: "去团队协作页处理" }),
+      );
+      expect(props.onOpenTeam).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("changing the password", () => {

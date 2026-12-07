@@ -87,6 +87,7 @@ import type {
   CampaignStoreCleanupView,
 } from "./features/campaigns/campaignSettingsTypes";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
+import { FollowupPage } from "./features/dashboard/FollowupPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { RoundReviewPage } from "./features/rounds/RoundReviewPage";
 import type { RoundSummary } from "./features/rounds/roundReviewTypes";
@@ -124,6 +125,7 @@ import {
   type TeamPermissionId,
 } from "./team";
 import { TeamPage } from "./features/team/TeamPage";
+import { useCloudSync } from "./cloud/useCloudSync";
 import { AccountMenu } from "./features/account/AccountMenu";
 import { useAccountAccess } from "./features/access/accountContext";
 import type { TeamMemberView } from "./features/team/teamTypes";
@@ -287,7 +289,8 @@ const navIcons: Record<ModuleKey, string> = {
  */
 const navGroups: Array<{ label: string; keys: ModuleKey[] }> = [
   { label: "每日跟进", keys: ["dashboard", "followup"] },
-  { label: "达人管理", keys: ["creators", "rounds", "samples"] },
+  { label: "数据库", keys: ["creators"] },
+  { label: "合作流程", keys: ["rounds", "samples"] },
   { label: "内容与投放", keys: ["templates", "review", "ads"] },
   { label: "系统设置", keys: ["team", "settings"] },
 ];
@@ -303,7 +306,7 @@ function sectionLabelFor(moduleKey: ModuleKey): string {
 
 const navItems: Array<{ key: ModuleKey; label: string; helper: string }> = [
   { key: "dashboard", label: "今日工作台", helper: "产品优先日常跟进" },
-  { key: "followup", label: "达人跟进中心", helper: "同工作台处理队列" },
+  { key: "followup", label: "达人跟进中心", helper: "筛选达人、处理跟进" },
   { key: "creators", label: "达人数据库", helper: "搜索、筛选、批量更新" },
   { key: "rounds", label: "轮次复盘", helper: "历史轮次与未完成达人" },
   { key: "samples", label: "样品追踪", helper: "物流与到货跟进" },
@@ -1067,7 +1070,6 @@ function App() {
   const [showArchivedProducts, setShowArchivedProducts] = useState(false);
   const [creatorSearchStatus, setCreatorSearchStatus] = useState("");
   const [lastProcessingResult, setLastProcessingResult] = useState("");
-  const queueRef = useRef<HTMLElement | null>(null);
   const currentCreatorRef = useRef<HTMLDivElement | null>(null);
   const messageAreaRef = useRef<HTMLDivElement | null>(null);
 
@@ -1080,6 +1082,29 @@ function App() {
       ),
     [campaigns, rows, filmingRequirements],
   );
+  /**
+   * Cloud sync, when there is an account behind this session.
+   *
+   * Local-first: everything above and below still reads `localStorage`
+   * synchronously, and this runs beside it. The campaigns it carries are the
+   * merged ones, because that is what `saveCampaigns` writes — syncing the raw
+   * state would drop every campaign the importer detected.
+   */
+  const cloudSync = useCloudSync({
+    enabled: !demoMode && Boolean(accountAccess.profile),
+    userId: accountAccess.profile?.id ?? "",
+    email: accountAccess.profile?.email ?? "",
+    canOwnTeam: entitlement.plan === "team",
+    team,
+    rows,
+    campaigns: mergedCampaigns,
+    apply: (result) => {
+      if (result.team) setTeam(result.team);
+      if (result.rows) setRows(result.rows);
+      if (result.campaigns) setCampaigns(result.campaigns);
+    },
+  });
+
   const stores = useMemo(() => {
     const byId = new Map<string, string>();
     rows.forEach((row) => {
@@ -1497,15 +1522,6 @@ function App() {
             index > currentTaskIndex && task.id !== selectedTask?.id,
         )
       : filteredTasks[0];
-
-  function scrollToQueue() {
-    window.requestAnimationFrame(() =>
-      queueRef.current?.scrollIntoView?.({
-        behavior: "smooth",
-        block: "start",
-      }),
-    );
-  }
 
   function scrollToCurrentCreator() {
     window.requestAnimationFrame(() =>
@@ -2543,28 +2559,23 @@ function App() {
     setToast({ tone: "success", text: "成员已移除，席位已释放。" });
   }
 
-  function handleDashboardCardClick(card: (typeof dashboardCards)[number]) {
-    goToModule("dashboard");
-    setWorkbenchFilter({ key: card.filterKey, label: card.label });
+  function openFollowup(card?: DashboardMetricCardView) {
+    goToModule("followup");
+    setWorkbenchFilter(
+      card ? { key: card.filterKey, label: card.label } : null,
+    );
     setFollowupSearch("");
+    setCreatorSearchStatus("");
     setFollowupUrgency("All");
-    setShowProcessedToday(card.filterKey === "processed_today");
+    setShowProcessedToday(
+      Boolean(card && card.filterKey !== "follow_up_today"),
+    );
     setOnlyCurrentCreator(false);
     setIsQueueExpanded(true);
-    const cardTaskSource =
-      card.filterKey === "published_video" ||
-      card.filterKey === "completed" ||
-      card.filterKey === "failed"
-        ? historicalTasks
-        : tasks;
-    const firstMatch = cardTaskSource.find((task) =>
-      matchesWorkbenchFilter(task, card.filterKey),
-    );
-    setSelectedCreatorId(firstMatch?.id ?? "");
+    setSelectedCreatorId("");
     setMessageOverride(null);
     setMessageVariantIndex(0);
     setShowNextCreatorPrompt(false);
-    scrollToQueue();
   }
 
   function ensureCampaign(
@@ -3537,6 +3548,24 @@ function App() {
           campaignCards: dashboardCampaignCards,
           metricCards: dashboardCards,
           selectedCampaignName,
+        }}
+        actions={{
+          openCreatorDatabase: () => goToModule("creators"),
+          selectCampaignCard: (value) => {
+            setSelectedCampaign(value);
+            openFollowup();
+          },
+          selectMetricCard: openFollowup,
+        }}
+      />
+    );
+  }
+
+  function renderFollowup() {
+    return (
+      <FollowupPage
+        data={{
+          selectedCampaignName,
           workbenchFilterLabel: workbenchFilter?.label ?? "",
           highestPendingCount,
           queueItems: dashboardQueueItems,
@@ -3558,13 +3587,9 @@ function App() {
           selectedCreatorId: selectedTask?.id ?? "",
           channel,
           historicalReadOnly: isHistoricalReadOnly,
-          queueRef,
           currentCreatorRef,
         }}
         actions={{
-          openCreatorDatabase: () => goToModule("creators"),
-          selectCampaignCard: setSelectedCampaign,
-          selectMetricCard: handleDashboardCardClick,
           toggleOnlyCurrentCreator: () =>
             setOnlyCurrentCreator((value) => !value),
           clearWorkbenchFilter: () => {
@@ -4034,10 +4059,6 @@ function App() {
         </section>
       </>
     );
-  }
-
-  function renderFollowup() {
-    return renderDashboard();
   }
 
   function reviewChecklistForRow(row: CreatorRow) {
@@ -4936,6 +4957,8 @@ function App() {
           seats: seatUsage(team, entitlement.seats),
           canManageMembers,
           unassignedCount,
+          sync: cloudSync.status,
+          localCreatorCount: rows.length,
         }}
         uiState={{
           newMemberName,
@@ -4955,6 +4978,23 @@ function App() {
             setTeam((current) => renameTeamMember(current, memberId, name)),
           setCurrentMember: (memberId) =>
             setTeam((current) => setCurrentTeamMember(current, memberId)),
+          syncNow: cloudSync.syncNow,
+          uploadLocalAsStart: cloudSync.uploadLocal,
+          adoptCloudAsStart: () => {
+            // The only button in the app besides 清空当前数据 that can drop
+            // local creator records, so it says how many and waits for a yes.
+            if (
+              rows.length > 0 &&
+              !window.confirm(
+                `确定用团队云端的数据替换这台电脑上的 ${rows.length} 条达人记录吗？\n\n` +
+                  "本机这份会被覆盖，无法撤销。建议先导出 CSV 备份。",
+              )
+            ) {
+              return;
+            }
+            cloudSync.adoptCloud();
+          },
+          exportBackup: () => downloadCreatorRowsCsv(rows),
         }}
       />
     );
@@ -5022,7 +5062,12 @@ function App() {
         </div>
         <nav aria-label="主导航">
           {navGroups.map((group) => (
-            <div className="nav-group" key={group.label}>
+            <div
+              className="nav-group"
+              key={group.label}
+              role="group"
+              aria-label={group.label}
+            >
               <p className="nav-group-label">{group.label}</p>
               {group.keys.map((key) => {
                 const item = navItems.find((entry) => entry.key === key);
@@ -5054,8 +5099,11 @@ function App() {
           profile={accountAccess.profile}
           demoMode={demoMode}
           theme={theme}
+          sync={cloudSync.status}
           onThemeChange={setTheme}
           onSignedOut={accountAccess.recheck}
+          onSyncNow={cloudSync.syncNow}
+          onOpenTeam={() => goToModule("team")}
         />
       </aside>
       <main className="workspace">

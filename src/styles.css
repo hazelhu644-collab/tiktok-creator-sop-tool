@@ -216,12 +216,16 @@ button:disabled { cursor: not-allowed; opacity: .5; }
    loses its background to it while keeping its own colour, which is how a
    label disappears into a dark fill. See the note on .campaign-card. */
 .sidebar-account { position: relative; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); }
-.sidebar-account .account-trigger { display: grid; grid-template-columns: 28px 1fr; gap: 0 9px; width: 100%; text-align: left; padding: 7px 8px; border-radius: var(--r-sm); background: transparent; border: 1px solid transparent; color: var(--ink); font-weight: 500; }
+.sidebar-account .account-trigger { display: grid; grid-template-columns: 28px 1fr auto; gap: 0 9px; width: 100%; text-align: left; padding: 7px 8px; border-radius: var(--r-sm); background: transparent; border: 1px solid transparent; color: var(--ink); font-weight: 500; }
 .sidebar-account .account-trigger:hover:not(:disabled) { background: var(--sunken); border-color: transparent; }
 .account-avatar { grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: .82rem; font-weight: 650; }
 .account-identity { display: grid; gap: 1px; min-width: 0; }
 .account-identity strong { font-size: .84rem; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-identity small { font-size: .72rem; color: var(--ink-subtle); }
+
+/* Second signal only: the popover says the same thing in words, and the dot
+   carries its own label. Colour alone is never the message. */
+.account-dot { align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
 
 .account-popover { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 20; display: grid; gap: 10px; padding: 12px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-md); box-shadow: 0 12px 28px rgb(28 26 23 / 12%); }
 .account-popover-head { display: grid; gap: 2px; }
