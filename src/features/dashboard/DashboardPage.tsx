@@ -49,11 +49,8 @@ export function DashboardPage({ data, actions }: OverviewProps) {
           </p>
           <h1>今日工作台</h1>
           <p className="overview-intro">
-            先看看谁在等回复，把今天的合作往前推进一点。
+            先看看哪些达人需要跟进，把今天的合作往前推进一点。
           </p>
-          <div className="overview-daily-metrics">
-            {dailyMetrics.map(renderMetric)}
-          </div>
           <button
             type="button"
             className="secondary overview-database-link"
@@ -62,11 +59,8 @@ export function DashboardPage({ data, actions }: OverviewProps) {
             打开达人数据库 <span aria-hidden="true">↗</span>
           </button>
         </div>
-        <div className="overview-photo">
-          <img src="/creator-studio.jpg" alt="" width="840" height="560" />
-          <span className="overview-photo-sticker" aria-hidden="true">
-            ✦
-          </span>
+        <div className="overview-daily-metrics">
+          {dailyMetrics.map(renderMetric)}
         </div>
       </section>
 

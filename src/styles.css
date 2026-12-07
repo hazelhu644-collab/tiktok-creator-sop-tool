@@ -12,9 +12,9 @@
    TikTok, and each of those should cost nothing visually.
    ========================================================================= */
 :root {
-  --bg: #f9f7f4;
+  --bg: #f9f9fc;
   --surface: #ffffff;
-  --sunken: #f1eef7;
+  --sunken: #f7f4fb;
   --border: #e9e2ee;
   --border-strong: #d2c9e2;
   --ink: #292444;
@@ -42,6 +42,7 @@
   /* The fill inside a table cell's own input, distinct from --surface so a
      spreadsheet row reads as editable. */
   --field-bg: #ffffff;
+  --paper-tint: #fcfaf7;
 
   --r-xs: 6px;
   --r-sm: 8px;
@@ -89,6 +90,7 @@
   --accent-ink: #2e2346;
   --on-ink: #1d1929;
   --field-bg: #302840;
+  --paper-tint: #302838;
 
   --mark-warm: #beabee;
 
@@ -125,6 +127,7 @@
   --accent-ink: #2e2346;
   --on-ink: #1d1929;
   --field-bg: #302840;
+  --paper-tint: #302838;
 
   --mark-warm: #beabee;
 
@@ -220,7 +223,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .campaign-card-heading .campaign-card-arrow { color: var(--accent); font-size: 1rem; }
 .campaign-metrics { display: grid; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; color: var(--ink-muted); font-size: .76rem; }
 .campaign-metrics b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
-.campaign-metrics-primary { padding: 10px 12px; background: var(--accent-soft); border-radius: var(--r-sm); }
+.campaign-metrics-primary { padding: 10px 12px; background: var(--sunken); border-radius: var(--r-sm); }
 .campaign-metrics-primary b { display: block; margin-top: 4px; color: var(--accent); font-size: 1.2rem; }
 .campaign-metrics-footer { padding-top: 10px; border-top: 1px solid var(--border); }
 
@@ -228,16 +231,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .product-warning { background: var(--urgent-soft); color: var(--urgent); border-color: var(--urgent-line); }
 
 /* ------------------------------------------------------------ workbench */
-.overview-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: clamp(20px, 4vw, 62px); padding: clamp(22px, 3.8vw, 48px); margin: 0 0 22px; border-radius: 28px; border: 1px solid var(--border); background: var(--surface); background-image: linear-gradient(130deg, var(--surface) 25%, var(--accent-soft)); color: var(--ink); box-shadow: var(--shadow-card); }
+.overview-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: clamp(18px, 3.5vw, 46px); padding: clamp(20px, 3.1vw, 40px); margin: 0 0 22px; border-radius: 28px; border: 1px solid var(--border); background: var(--surface); background-image: linear-gradient(115deg, var(--field-bg) 55%, var(--sunken)); color: var(--ink); box-shadow: var(--shadow-card); }
 .overview-hero-copy { min-width: 0; }
-.overview-hero h1 { margin: 0 0 10px; font-size: clamp(2rem, 4.3vw, 3.55rem); line-height: 1.12; font-weight: 730; letter-spacing: -.06em; }
-.overview-scope { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 10px; margin: 0 0 18px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 600; overflow-wrap: anywhere; }
-.overview-intro { margin: 0 0 20px; color: var(--ink-muted); font-size: .9rem; line-height: 1.55; }
+.overview-hero h1 { margin: 0 0 10px; font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.12; font-weight: 730; letter-spacing: -.06em; }
+.overview-scope { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 10px; margin: 0 0 18px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--paper-tint); color: var(--accent); font-size: .75rem; font-weight: 600; overflow-wrap: anywhere; }
+.overview-intro { margin: 0 0 4px; color: var(--ink-muted); font-size: .9rem; line-height: 1.55; }
 .overview-daily-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .overview-database-link { margin-top: 14px; }
-.overview-photo { position: relative; display: grid; padding: 8px 8px 20px; max-width: 510px; border: 1px solid var(--border); border-radius: 19px; background: var(--surface); box-shadow: var(--shadow-float); transform: rotate(3deg); }
-.overview-photo img { display: block; width: 100%; height: auto; aspect-ratio: 4/3; object-fit: cover; border-radius: 12px; }
-.overview-photo-sticker { position: absolute; top: -14px; right: -11px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--surface); background: #f7decd; color: #77464e; font-size: 1.15rem; }
 .overview-content { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .overview-operations { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 20px; box-shadow: var(--shadow-card); }
 .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
@@ -247,7 +247,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .metric-label { color: var(--ink-muted); font-weight: 600; font-size: .76rem; }
 .metric-card strong { color: var(--ink); font-size: 1.5rem; font-weight: 690; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .metric-card small { display: none; }
-.overview-daily-metrics .metric-card { min-height: 96px; border-radius: 16px; padding: 14px 24px 12px 14px; background: var(--surface); }
+.overview-daily-metrics .metric-card { min-height: 112px; border-radius: 18px; padding: 18px 26px 15px 16px; background: var(--surface); }
 .overview-daily-metrics .metric-card:first-child { background: var(--accent-soft); border-color: var(--accent-line); }
 .overview-daily-metrics .metric-card:hover:not(:disabled) { background: var(--sunken); border-color: var(--accent); }
 .overview-daily-metrics .metric-card strong { font-size: 2rem; color: var(--accent); }
@@ -369,8 +369,6 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
   .overview-hero, .overview-content { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .overview-hero, .overview-operations { padding: 16px; }
   .overview-hero { border-radius: 21px; }
-  .overview-photo { width: min(76%, 320px); justify-self: center; margin: 10px 0 6px; padding: 6px 6px 12px; }
-  .overview-photo img { aspect-ratio: 1.8; }
   .overview-daily-metrics .metric-card { min-height: 90px; padding: 10px 23px 10px 10px; }
   .campaign-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .campaign-switcher label { min-width: 0; flex: 1 1 130px; }
