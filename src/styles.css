@@ -170,13 +170,14 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .sidebar nav { display: grid; gap: 2px; }
 .nav-group { display: grid; gap: 2px; margin-bottom: 14px; }
 .nav-group-label { padding: 0 10px 6px; color: var(--ink-muted); font-size: .8rem; font-weight: 650; letter-spacing: .025em; text-transform: uppercase; }
-.sidebar nav button { position: relative; display: grid; grid-template-columns: 20px 1fr; gap: 1px 9px; text-align: left; padding: 7px 10px; border-radius: var(--r-sm); background: transparent; color: var(--ink-muted); border: 0; box-shadow: none; font-weight: 500; }
-.sidebar nav button i { grid-row: span 2; font-style: normal; display: grid; place-items: center; color: var(--ink-subtle); font-size: .9rem; }
+.sidebar nav button { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 9px; text-align: left; padding: 7px 10px; border-radius: var(--r-sm); background: transparent; color: var(--ink-muted); border: 0; box-shadow: none; font-weight: 500; }
+.nav-icon { grid-row: span 2; align-self: center; flex: none; width: 28px; height: 28px; padding: 5px; border-radius: 9px; background: var(--sunken); color: var(--ink-muted); }
 .sidebar nav button span { font-weight: 650; font-size: .94rem; color: var(--ink); }
 .sidebar nav button small { color: var(--ink-muted); grid-column: 2; font-size: .8125rem; line-height: 1.35; }
 .sidebar nav button:hover { background: var(--sunken); }
 .sidebar nav button.active { background: var(--accent-soft); border-radius: 12px; }
-.sidebar nav button.active i, .sidebar nav button.active span { color: var(--accent); }
+.sidebar nav button.active span { color: var(--accent); }
+.sidebar nav button.active .nav-icon { color: var(--accent-ink); background: var(--accent); }
 .sidebar nav button.active::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 2px 2px 0; background: var(--accent); }
 
 .workspace { width: min(1400px, 100%); padding: 28px clamp(24px, 3.2vw, 48px) 64px; }
@@ -380,6 +381,7 @@ pre { white-space: pre-wrap; font-family: inherit; background: var(--surface); b
   .nav-group-label { display: none; }
   .sidebar nav button { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 6px 10px; border: 1px solid var(--border); }
   .sidebar nav button small { display: none; }
+  .nav-icon { width: 22px; height: 22px; padding: 3px; border-radius: 7px; }
   .sidebar nav button.active { border-color: var(--accent-line); }
 }
 .template-selector-panel { background: var(--surface); }

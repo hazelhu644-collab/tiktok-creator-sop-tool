@@ -230,16 +230,57 @@ type TemplateMessage = {
   chinese: string;
 };
 
-const navIcons: Record<ModuleKey, string> = {
-  dashboard: "⌁",
-  creators: "◌",
-  templates: "✦",
-  samples: "◇",
-  followup: "↗",
-  rounds: "⟳",
-  review: "✓",
-  ads: "◆",
-  settings: "⚙",
+const navIcons: Record<ModuleKey, ReactNode> = {
+  dashboard: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  followup: (
+    <>
+      <path d="M7 4h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-5 3v-3.2A3 3 0 0 1 4 14V7a3 3 0 0 1 3-3Z" />
+      <path d="m9 10.5 2 2 4-4" />
+    </>
+  ),
+  creators: (
+    <>
+      <ellipse cx="12" cy="5.5" rx="7.5" ry="3" />
+      <path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" />
+    </>
+  ),
+  rounds: (
+    <>
+      <path d="M4 5v5h5M4.4 9A8 8 0 1 1 4.6 16M12 8v4l3 1.5" />
+      <circle cx="12" cy="12" r=".5" fill="currentColor" />
+    </>
+  ),
+  samples: (
+    <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5M12 12v9M8 5.25l8 4.5" />
+  ),
+  templates: (
+    <>
+      <path d="M8 3h7l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h4M9 12h7m-7 4h5" />
+    </>
+  ),
+  review: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  ads: (
+    <path d="M5 9h4l10-4v14l-10-4H5a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Zm4 6 1.5 5h-3l-1.5-5M21 10v4" />
+  ),
+  settings: (
+    <>
+      <path d="M4 7h5m4 0h7M4 17h9m4 0h3" />
+      <circle cx="11" cy="7" r="2" />
+      <circle cx="15" cy="17" r="2" />
+    </>
+  ),
 };
 
 /**
@@ -4699,7 +4740,19 @@ function App() {
                     }
                     onClick={() => goToModule(item.key)}
                   >
-                    <i>{navIcons[item.key]}</i>
+                    <svg
+                      className="nav-icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      {navIcons[item.key]}
+                    </svg>
                     <span>{item.label}</span>
                     <small>{item.helper}</small>
                   </button>
