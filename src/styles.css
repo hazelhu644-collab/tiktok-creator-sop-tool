@@ -21,11 +21,11 @@
   --ink-muted: #313949;
   --ink-subtle: #444d60;
 
-  --accent: #47336d;
-  --accent-hover: #372653;
-  --accent-soft: #f2edf9;
-  --accent-line: #b8a8d5;
-  --mark-warm: #9889c1;
+  --accent: #354f65;
+  --accent-hover: #283e51;
+  --accent-soft: #edf3f7;
+  --accent-line: #abc0cf;
+  --mark-warm: #6a869d;
 
   /* Status colours mean something. They are never decoration. */
   --urgent: #b42318;      --urgent-soft: #fef3f2;   --urgent-line: #fecdca;
@@ -49,9 +49,9 @@
   --r-md: 12px;
   --r-lg: 16px;
 
-  --shadow-card: 0 2px 6px rgba(79, 57, 108, 0.035);
-  --shadow-sticky: 0 1px 2px rgba(79, 57, 108, 0.06);
-  --shadow-float: 0 12px 28px rgba(79, 57, 108, 0.14);
+  --shadow-card: 0 2px 6px rgba(45, 67, 87, 0.035);
+  --shadow-sticky: 0 1px 2px rgba(45, 67, 87, 0.06);
+  --shadow-float: 0 12px 28px rgba(45, 67, 87, 0.14);
 
   color: var(--ink);
   background: var(--bg);
@@ -74,25 +74,25 @@
    light theme defines. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-  --bg: #1d1929;
-  --surface: #272136;
-  --sunken: #352c48;
-  --border: #433958;
-  --border-strong: #584970;
-  --ink: #f6f0ff;
-  --ink-muted: #d4c9e5;
-  --ink-subtle: #bbafd1;
+  --bg: #151d26;
+  --surface: #1d2935;
+  --sunken: #293949;
+  --border: #364a5a;
+  --border-strong: #4b6375;
+  --ink: #edf4fa;
+  --ink-muted: #d0dfeb;
+  --ink-subtle: #b5c9da;
 
-  --accent: #cbb8f8;
-  --accent-hover: #e0d1ff;
-  --accent-soft: #463763;
-  --accent-line: #796498;
-  --accent-ink: #2e2346;
-  --on-ink: #1d1929;
-  --field-bg: #302840;
-  --paper-tint: #302838;
+  --accent: #b2cddf;
+  --accent-hover: #d1e3ef;
+  --accent-soft: #334b60;
+  --accent-line: #608198;
+  --accent-ink: #1f3342;
+  --on-ink: #151d26;
+  --field-bg: #243441;
+  --paper-tint: #2a3137;
 
-  --mark-warm: #beabee;
+  --mark-warm: #9bb8ce;
 
   /* Status colours keep their meaning and swap their roles: the strong value
      becomes the light text, the soft value the dark ground behind it. */
@@ -111,25 +111,25 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #1d1929;
-  --surface: #272136;
-  --sunken: #352c48;
-  --border: #433958;
-  --border-strong: #584970;
-  --ink: #f6f0ff;
-  --ink-muted: #d4c9e5;
-  --ink-subtle: #bbafd1;
+  --bg: #151d26;
+  --surface: #1d2935;
+  --sunken: #293949;
+  --border: #364a5a;
+  --border-strong: #4b6375;
+  --ink: #edf4fa;
+  --ink-muted: #d0dfeb;
+  --ink-subtle: #b5c9da;
 
-  --accent: #cbb8f8;
-  --accent-hover: #e0d1ff;
-  --accent-soft: #463763;
-  --accent-line: #796498;
-  --accent-ink: #2e2346;
-  --on-ink: #1d1929;
-  --field-bg: #302840;
-  --paper-tint: #302838;
+  --accent: #b2cddf;
+  --accent-hover: #d1e3ef;
+  --accent-soft: #334b60;
+  --accent-line: #608198;
+  --accent-ink: #1f3342;
+  --on-ink: #151d26;
+  --field-bg: #243441;
+  --paper-tint: #2a3137;
 
-  --mark-warm: #beabee;
+  --mark-warm: #9bb8ce;
 
   /* Status colours keep their meaning and swap their roles: the strong value
      becomes the light text, the soft value the dark ground behind it. */

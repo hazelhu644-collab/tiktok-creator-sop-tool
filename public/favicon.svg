@@ -7,17 +7,17 @@
 
        The pair is deliberately unequal — different radii, different stroke
        weights, set on a diagonal — so it fills a square frame and keeps some
-       movement. The lilac ring carries the interface accent. -->
+       movement. The mist blue ring carries the interface accent. -->
   <style>
-    .panel { fill: #f1eef7; }
-    .ink   { stroke: #292444; }
-    .warm  { stroke: #9889c1; }
-    .gap   { stroke: #f1eef7; }
+    .panel { fill: #edf3f7; }
+    .ink   { stroke: #161a2b; }
+    .warm  { stroke: #6a869d; }
+    .gap   { stroke: #edf3f7; }
     @media (prefers-color-scheme: dark) {
-      .panel { fill: #272136; }
-      .ink   { stroke: #f6f0ff; }
-      .warm  { stroke: #beabee; }
-      .gap   { stroke: #272136; }
+      .panel { fill: #1d2935; }
+      .ink   { stroke: #edf4fa; }
+      .warm  { stroke: #9bb8ce; }
+      .gap   { stroke: #1d2935; }
     }
   </style>
   <rect class="panel" width="100" height="100" rx="25"/>
